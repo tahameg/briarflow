@@ -2,6 +2,7 @@
  * `createEditorStore`: optimistic local application through `@briarflow/authoring`,
  * serialized server sync, command-based undo/redo, UI state and run tracking.
  */
+import { ALLOW_ALL, allowsCommand } from "./policy.js";
 import { CommandError, applyCommands } from "@briarflow/authoring";
 import type { ApplyResult, BatchResult, Command } from "@briarflow/authoring";
 import type { NodeTypesInfo } from "@briarflow/client";
@@ -65,6 +66,7 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
   const idGenerator = options.idGenerator ?? createIdGenerator();
   const clock = options.clock ?? (() => new Date());
   const historyLimit = options.historyLimit ?? 200;
+  const policy = options.policy ?? ALLOW_ALL;
   const viewportDelay = options.viewportPersistMs === undefined ? 400 : options.viewportPersistMs;
 
   let state: EditorState = {
@@ -260,6 +262,11 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
 
   function dispatchBatch(commands: readonly Command[]): BatchResult {
     if (state.status !== "ready" || !state.doc) return { ok: false, error: notReady() };
+    const refused = commands.findIndex((c) => !allowsCommand(policy, c));
+    if (refused >= 0) {
+      const op = commands[refused]!.op;
+      return { ok: false, error: new CommandError("editor.not_allowed", `"${op}" is not offered in this editor.`, { commandIndex: refused, op, details: { commandIndex: refused, op } }) };
+    }
     const r = run(state.doc, commands);
     if (!r.ok || !r.changed) return r;
     let entry: Entry | undefined;
@@ -719,6 +726,7 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
   const ready = options.autoLoad === false ? Promise.resolve() : load();
 
   const store: EditorStore = {
+    policy,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

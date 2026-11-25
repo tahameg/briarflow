@@ -12,7 +12,7 @@ import type { Command } from "@briarflow/authoring";
 import { containsVar, FLOW_INPUT_NODE_TYPE, FLOW_OUTPUT_NODE_TYPE, formatType, MEMBER_NODE_TYPES, memberPaths, scopeForFlow, VARIABLE_NODE_TYPES } from "@briarflow/core";
 import type { Position, TypeRef } from "@briarflow/core";
 import type { LedFamily } from "../theme.js";
-import { useDispatch, useEditorStore } from "../context.js";
+import { useDispatch, useEditorStore, usePolicy } from "../context.js";
 import { nextName } from "../fields.js";
 import type { FlowView } from "../graph.js";
 import type { ContextMenuItem, ContextMenuTarget, ContextMenuTargets } from "../menu.js";
@@ -64,6 +64,9 @@ export interface CanvasMenu {
 export function useCanvasMenu(flowId: string | undefined, view: FlowView | undefined, wrapper: { current: HTMLElement | null }): CanvasMenu {
   const store = useEditorStore();
   const dispatch = useDispatch();
+  const policy = usePolicy();
+  /** Whether this editor offers adding a node of `type` (with `config`), per its policy. */
+  const canAdd = (type: string, config?: Record<string, unknown>) => policy.allows({ op: "node.add", flowId, type, ...(config ? { config } : {}) });
   const rf = useReactFlow();
   const menu = useContextMenu();
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -84,7 +87,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     const s = store.getState();
     const flow = view?.flow;
     const descriptors = (s.catalog?.descriptors() ?? s.nodeTypes?.nodes ?? []).filter((d) => offered(d.type));
-    const items: ContextMenuItem[] = paletteGroups(descriptors).map((g) => ({
+    const items: ContextMenuItem[] = paletteGroups(descriptors.filter((d) => canAdd(d.type))).map((g) => ({
       id: `add:${g.category}`,
       label: g.category,
       order: 100,
@@ -101,13 +104,13 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     }));
     const vars: ContextMenuItem[] = [];
     for (const v of flow?.variables ?? []) {
-      vars.push({ id: `get:${v.id}`, label: `Get ${v.name}`, group: "var", keywords: ["variable"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.variableGet, position, { variableId: v.id }) });
-      vars.push({ id: `set:${v.id}`, label: `Set ${v.name}`, group: "var", keywords: ["variable"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.variableSet, position, { variableId: v.id }) });
+      if (canAdd(VARIABLE_NODE_TYPES.variableGet, { variableId: v.id })) vars.push({ id: `get:${v.id}`, label: `Get ${v.name}`, group: "var", keywords: ["variable"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.variableGet, position, { variableId: v.id }) });
+      if (canAdd(VARIABLE_NODE_TYPES.variableSet, { variableId: v.id })) vars.push({ id: `set:${v.id}`, label: `Set ${v.name}`, group: "var", keywords: ["variable"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.variableSet, position, { variableId: v.id }) });
     }
     for (const g of s.doc?.globals ?? []) {
-      vars.push({ id: `gget:${g.id}`, label: `Get ${g.name}`, group: "global", hint: "global", keywords: ["global"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.globalGet, position, { globalId: g.id }) });
+      if (canAdd(VARIABLE_NODE_TYPES.globalGet, { globalId: g.id })) vars.push({ id: `gget:${g.id}`, label: `Get ${g.name}`, group: "global", hint: "global", keywords: ["global"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.globalGet, position, { globalId: g.id }) });
       if (g.access === "readwrite") {
-        vars.push({ id: `gset:${g.id}`, label: `Set ${g.name}`, group: "global", hint: "global", keywords: ["global"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.globalSet, position, { globalId: g.id }) });
+        if (canAdd(VARIABLE_NODE_TYPES.globalSet, { globalId: g.id })) vars.push({ id: `gset:${g.id}`, label: `Set ${g.name}`, group: "global", hint: "global", keywords: ["global"], accent: "var(--bf-pink)", run: () => addNode(VARIABLE_NODE_TYPES.globalSet, position, { globalId: g.id }) });
       }
     }
     items.push(
@@ -141,7 +144,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     };
     const catalog = s.catalog;
     const onLine = catalog.descriptors().filter((d) => !d.pure && offered(d.type));
-    const items: ContextMenuItem[] = paletteGroups(onLine).map((g) => ({
+    const items: ContextMenuItem[] = paletteGroups(onLine.filter((d) => canAdd(d.type))).map((g) => ({
       id: `line:${g.category}`,
       label: g.category,
       order: 100,
@@ -156,9 +159,9 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
       })),
     }));
     const sets: ContextMenuItem[] = [];
-    for (const v of view?.flow.variables ?? []) sets.push({ id: `line:set:${v.id}`, label: `Set ${v.name}`, accent: "var(--bf-pink)", run: () => add(VARIABLE_NODE_TYPES.variableSet, { variableId: v.id }) });
+    for (const v of view?.flow.variables ?? []) if (canAdd(VARIABLE_NODE_TYPES.variableSet, { variableId: v.id })) sets.push({ id: `line:set:${v.id}`, label: `Set ${v.name}`, accent: "var(--bf-pink)", run: () => add(VARIABLE_NODE_TYPES.variableSet, { variableId: v.id }) });
     for (const g of s.doc.globals) {
-      if (g.access === "readwrite") sets.push({ id: `line:gset:${g.id}`, label: `Set ${g.name}`, hint: "global", accent: "var(--bf-pink)", run: () => add(VARIABLE_NODE_TYPES.globalSet, { globalId: g.id }) });
+      if (g.access === "readwrite" && canAdd(VARIABLE_NODE_TYPES.globalSet, { globalId: g.id })) sets.push({ id: `line:gset:${g.id}`, label: `Set ${g.name}`, hint: "global", accent: "var(--bf-pink)", run: () => add(VARIABLE_NODE_TYPES.globalSet, { globalId: g.id }) });
     }
     if (sets.length > 0) items.push({ id: "line:variables", label: "Variables", order: 150, hint: String(sets.length), items: sets });
     return items;
@@ -199,7 +202,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     const doc = s.doc;
     const catalog = s.catalog;
     const flow = doc.flows.find((f) => f.id === flowId);
-    const descriptors = catalog.descriptors().filter((d) => offered(d.type));
+    const descriptors = catalog.descriptors().filter((d) => offered(d.type) && canAdd(d.type));
     const probes: (ConnectProbe & { label: string; category: string; accent: string })[] = [];
     for (const d of descriptors) {
       const accent = `var(--bf-${nodeAccent(d.color, d.category)})`;
@@ -218,7 +221,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
         });
       }
     }
-    const varProbe = (key: string, type: string, config: Record<string, unknown>, label: string) => probes.push({ key, type, config, label, category: "Variables", accent: "var(--bf-pink)" });
+    const varProbe = (key: string, type: string, config: Record<string, unknown>, label: string) => canAdd(type, config) && probes.push({ key, type, config, label, category: "Variables", accent: "var(--bf-pink)" });
     for (const v of flow?.variables ?? []) {
       varProbe(`get:${v.id}`, VARIABLE_NODE_TYPES.variableGet, { variableId: v.id }, `Get ${v.name}`);
       varProbe(`set:${v.id}`, VARIABLE_NODE_TYPES.variableSet, { variableId: v.id }, `Set ${v.name}`);
@@ -279,7 +282,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     const many = removable.length > 1 ? ` ${removable.length} nodes` : "";
     const items: ContextMenuItem[] = [];
     const only = nodes.length === 1 ? nodes[0] : undefined;
-    if (only?.builtin) {
+    if (only?.builtin && policy.allows({ op: only.type === FLOW_INPUT_NODE_TYPE ? "flow.input.add" : "flow.output.add", flowId })) {
       const dir = only.type === FLOW_INPUT_NODE_TYPE ? "input" : "output";
       const ports = dir === "input" ? only.outputs : only.inputs;
       items.push({
@@ -288,7 +291,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
         order: 100,
         run: () => {
           const name = nextName(dir, ports.map((p) => p.name));
-          dispatch(dir === "input" ? { op: "flow.input.add", flowId, name, type: "text" } : { op: "flow.output.add", flowId, name, type: "text" });
+          dispatch(dir === "input" ? { op: "flow.input.add", flowId, name, type: "string" } : { op: "flow.output.add", flowId, name, type: "string" });
         },
       });
     }
@@ -365,7 +368,7 @@ export function useCanvasMenu(flowId: string | undefined, view: FlowView | undef
     if (input?.hasValue && !node.builtin) {
       items.push({ id: "port:clear", label: `Clear value of ${port}`, order: 50, group: "port", run: () => dispatch({ op: "node.clearValue", flowId, nodeId, port }) });
     }
-    if (node.builtin && !pv?.member) {
+    if (node.builtin && !pv?.member && policy.allows({ op: node.type === FLOW_INPUT_NODE_TYPE ? "flow.input.remove" : "flow.output.remove", flowId, name: port })) {
       const dir = node.type === FLOW_INPUT_NODE_TYPE ? "input" : "output";
       items.push({
         id: "port:remove",

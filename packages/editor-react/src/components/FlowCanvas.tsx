@@ -25,14 +25,14 @@ import {
   ViewportPortal,
 } from "@xyflow/react";
 import type { Connection, Edge as RFEdge, EdgeChange, EdgeProps, Node as RFNode, NodeChange, NodeProps, Viewport } from "@xyflow/react";
-import type { Command } from "@briarflow/authoring";
+import type { Command, CommandOp } from "@briarflow/authoring";
 import { EXEC_FAILED, FLOW_INPUT_NODE_TYPE } from "@briarflow/core";
 import type { TypeScope } from "@briarflow/core";
 import { nextName } from "../fields.js";
 import { canConnect, planConnection } from "../graph.js";
 import { randomNodeId } from "../duplicate.js";
 import type { EdgeView, ExecEdgeView, NodeView, PortView } from "../graph.js";
-import { useCanvasHandle, useDispatch, useEditorState, useEditorStore, useFlowId, useFlowView, useMedia } from "../context.js";
+import { usePolicy, useCanvasHandle, useDispatch, useEditorState, useEditorStore, useFlowId, useFlowView, useMedia } from "../context.js";
 import { NODE_CONFIG_MIME, NODE_TYPE_MIME, initialConfig, snap } from "../palette.js";
 import { formatDuration, previewValue } from "../values.js";
 import { TypePicker } from "./TypePicker.js";
@@ -577,6 +577,8 @@ const socketStyle = (p: PortView) => ({ "--bf-led-c": `var(--bf-led-${p.led})` }
  */
 function SignatureRows({ dir, ports, flowId, scope }: { dir: "input" | "output"; ports: readonly PortView[]; flowId: string; scope: TypeScope }) {
   const dispatch = useDispatch();
+  const policy = usePolicy();
+  const may = (op: "add" | "remove" | "rename" | "setType", name?: string) => policy.allows({ op: `flow.${dir}.${op}` as CommandOp, flowId, ...(name !== undefined ? { name } : {}) });
   const [fresh, setFresh] = useState<string | undefined>(undefined);
   const add = () => {
     const name = nextName(dir, ports.map((p) => p.name));
@@ -597,8 +599,9 @@ function SignatureRows({ dir, ports, flowId, scope }: { dir: "input" | "output";
           />
         );
         const led = <Led family={p.led} state={dir === "input" ? outputLed(p) : inputLed(p, false)} bar={p.list} />;
-        // A member of a split port is not a signature entry: shown, not edited (collapse it to edit).
-        if (p.member) {
+        // A member of a split port is not a signature entry: shown, not edited (collapse it to edit). An entry the
+        // editor's policy locks is shown the same way.
+        if (p.member || (!may("remove", p.name) && !may("rename", p.name) && !may("setType", p.name))) {
           return (
             <div className={dir === "input" ? "bf-node__row bf-node__row--out" : "bf-node__row"} key={p.name} title={`${p.name}: ${p.typeText}`}>
               {dir === "output" ? handle : null}
@@ -614,6 +617,7 @@ function SignatureRows({ dir, ports, flowId, scope }: { dir: "input" | "output";
           <div className={dir === "input" ? "bf-node__row bf-node__row--sig bf-node__row--out" : "bf-node__row bf-node__row--sig"} key={p.name}>
             {dir === "output" ? handle : null}
             {dir === "output" ? led : null}
+            {may("remove", p.name) ? (
             <button
               type="button"
               className="bf-icon-btn bf-icon-btn--danger bf-node__remove nodrag"
@@ -626,31 +630,42 @@ function SignatureRows({ dir, ports, flowId, scope }: { dir: "input" | "output";
             >
               ×
             </button>
-            <EditableName
-              className="bf-node__name"
-              value={p.name}
-              label={`Name of flow ${dir} ${p.name}`}
-              autoEdit={fresh === p.name}
-              onEditEnd={() => setFresh(undefined)}
-              onCommit={(n) => dispatch(dir === "input" ? { op: "flow.input.rename", flowId, name: p.name, newName: n } : { op: "flow.output.rename", flowId, name: p.name, newName: n })}
-            />
-            <TypePicker
-              compact
-              type={p.type}
-              scope={scope}
-              label={`Type of flow ${dir} ${p.name}`}
-              onCommit={(t) => dispatch(dir === "input" ? { op: "flow.input.setType", flowId, name: p.name, type: t } : { op: "flow.output.setType", flowId, name: p.name, type: t })}
-            />
+            ) : null}
+            {may("rename", p.name) ? (
+              <EditableName
+                className="bf-node__name"
+                value={p.name}
+                label={`Name of flow ${dir} ${p.name}`}
+                autoEdit={fresh === p.name}
+                onEditEnd={() => setFresh(undefined)}
+                onCommit={(n) => dispatch(dir === "input" ? { op: "flow.input.rename", flowId, name: p.name, newName: n } : { op: "flow.output.rename", flowId, name: p.name, newName: n })}
+              />
+            ) : (
+              <span className="bf-node__label">{p.name}</span>
+            )}
+            {may("setType", p.name) ? (
+              <TypePicker
+                compact
+                type={p.type}
+                scope={scope}
+                label={`Type of flow ${dir} ${p.name}`}
+                onCommit={(t) => dispatch(dir === "input" ? { op: "flow.input.setType", flowId, name: p.name, type: t } : { op: "flow.output.setType", flowId, name: p.name, type: t })}
+              />
+            ) : (
+              <span className="bf-node__otype">{p.typeText}</span>
+            )}
             {dir === "input" ? led : null}
             {dir === "input" ? handle : null}
           </div>
         );
       })}
-      <div className="bf-node__row bf-node__row--add">
-        <AddRow label={`Add flow ${dir}`} onAdd={add}>
-          {dir}
-        </AddRow>
-      </div>
+      {may("add") ? (
+        <div className="bf-node__row bf-node__row--add">
+          <AddRow label={`Add flow ${dir}`} onAdd={add}>
+            {dir}
+          </AddRow>
+        </div>
+      ) : null}
     </>
   );
 }

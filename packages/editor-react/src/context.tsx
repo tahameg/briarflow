@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import type { ApplyResult, BatchResult, Command } from "@briarflow/authoring";
 import type { FlowDocument, MediaEntry, MediaRef, Position } from "@briarflow/core";
-import type { EditorState, EditorStore } from "@briarflow/editor";
+import type { EditorPolicy, EditorState, EditorStore } from "@briarflow/editor";
 import { ContextMenuProvider, useHasContextMenu } from "./components/ContextMenu.js";
 import { buildFlowView } from "./graph.js";
 import type { FlowView } from "./graph.js";
@@ -87,6 +87,14 @@ function useEditorContext(): EditorContextValue {
 /** The store of the nearest `<EditorProvider>`. */
 export function useEditorStore(): EditorStore {
   return useEditorContext().store;
+}
+
+/**
+ * What users may change in this editor (the store's `policy`, editor-policy.md): components ask it before they
+ * offer a command, e.g. `allows({ op: "flow.input.add", flowId })`.
+ */
+export function usePolicy(): EditorPolicy {
+  return useEditorContext().store.policy;
 }
 
 /** Media helpers passed to the provider. */

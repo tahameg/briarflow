@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { createCatalog, formatType, scopeForContext, scopeForFlow, structLayout } from "@briarflow/core";
 import type { ContextDocument, EnumDecl, FieldDecl, StructDecl, TypeDecl, TypeScope } from "@briarflow/core";
-import { useDispatch, useEditorState, useFlowId } from "../context.js";
+import { usePolicy, useDispatch, useEditorState, useFlowId } from "../context.js";
 import { nextName } from "../fields.js";
 import { useContextMenu } from "./ContextMenu.js";
 import { isTypingTarget } from "./selection.js";
@@ -52,6 +52,7 @@ export function TypesPanel({ flowId: flowIdProp }: TypesPanelProps) {
   const flowScope = useMemo(() => (doc && flow ? scopeForFlow(doc, flow.id, catalog ?? NO_PACKS) : undefined), [doc, flow, catalog]);
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [fresh, setFresh] = useState<string | undefined>(undefined);
+  const policy = usePolicy();
   const all = useMemo(() => [...(doc?.types ?? []), ...(flow?.types ?? [])], [doc, flow]);
   useEffect(() => {
     if (selected === undefined || !all.some((t) => t.id === selected)) setSelected(all[0]?.id);
@@ -69,38 +70,51 @@ export function TypesPanel({ flowId: flowIdProp }: TypesPanelProps) {
   const menu = useContextMenu();
   const typeMenu = (e: ReactMouseEvent, t: TypeDecl) => {
     const isLocal = flow?.types.some((x) => x.id === t.id) === true;
-    menu.open(e, { kind: "type", typeId: t.id }, [
-      {
-        id: "rename",
-        label: "Rename",
-        order: 200,
-        run: () => {
-          setSelected(t.id);
-          setFresh(t.id);
-        },
-      },
-      ...(isLocal
-        ? [{ id: "scope", label: "Move to global types", order: 300, run: () => dispatch({ op: "type.moveScope", typeId: t.id, to: { kind: "global" } }) }]
-        : flow
-          ? [{ id: "scope", label: `Move to ${flow.name}`, order: 300, run: () => dispatch({ op: "type.moveScope", typeId: t.id, to: { kind: "flow", flowId: flow.id } }) }]
-          : []),
-      { id: "delete", label: "Delete type", order: 900, danger: true, run: () => dispatch({ op: "type.delete", typeId: t.id }) },
-    ]);
+    const to: TypeScopeRef | undefined = isLocal ? { kind: "global" } : flow ? { kind: "flow", flowId: flow.id } : undefined;
+    const items = [
+      ...(policy.allows({ op: "type.rename", typeId: t.id })
+        ? [
+            {
+              id: "rename",
+              label: "Rename",
+              order: 200,
+              run: () => {
+                setSelected(t.id);
+                setFresh(t.id);
+              },
+            },
+          ]
+        : []),
+      ...(to && policy.allows({ op: "type.moveScope", typeId: t.id, to })
+        ? [{ id: "scope", label: isLocal ? "Move to global types" : `Move to ${flow?.name ?? "the flow"}`, order: 300, run: () => dispatch({ op: "type.moveScope", typeId: t.id, to }) }]
+        : []),
+      ...(policy.allows({ op: "type.delete", typeId: t.id }) ? [{ id: "delete", label: "Delete type", order: 900, danger: true, run: () => dispatch({ op: "type.delete", typeId: t.id }) }] : []),
+    ];
+    if (items.length) menu.open(e, { kind: "type", typeId: t.id }, items);
   };
   const decl = all.find((t) => t.id === selected);
   const local = decl !== undefined && flow?.types.some((t) => t.id === decl.id) === true;
   return (
     <div className="bf-types">
       <nav className="bf-types__nav" aria-label="Types">
-        <TypeGroup title="Global" types={doc.types} selected={selected} onSelect={setSelected} onMenu={typeMenu} onCreate={(k) => create(k, { kind: "global" })} />
+        <TypeGroup title="Global" types={doc.types} selected={selected} onSelect={setSelected} onMenu={typeMenu} onCreate={policy.allows({ op: "type.defineStruct", scope: { kind: "global" } }) ? (k) => create(k, { kind: "global" }) : undefined} />
         {flow ? (
-          <TypeGroup title={`Local · ${flow.name}`} types={flow.types} selected={selected} onSelect={setSelected} onMenu={typeMenu} onCreate={(k) => create(k, { kind: "flow", flowId: flow.id })} />
+          <TypeGroup
+            title={`Local · ${flow.name}`}
+            types={flow.types}
+            selected={selected}
+            onSelect={setSelected}
+            onMenu={typeMenu}
+            onCreate={policy.allows({ op: "type.defineStruct", scope: { kind: "flow", flowId: flow.id } }) ? (k) => create(k, { kind: "flow", flowId: flow.id }) : undefined}
+          />
         ) : (
           <p className="bf-muted bf-pad">Open a flow to see its local types.</p>
         )}
       </nav>
       <div className="bf-types__detail">
-        {decl ? (
+        {decl && !policy.allows({ op: "type.rename", typeId: decl.id }) ? (
+          <TypeView decl={decl} scope={local ? flowScope : globalScope} local={local} />
+        ) : decl ? (
           <TypeEditor
             key={decl.id}
             doc={doc}
@@ -132,7 +146,8 @@ function TypeGroup({
   selected: string | undefined;
   onSelect: (id: string) => void;
   onMenu: (e: ReactMouseEvent, decl: TypeDecl) => void;
-  onCreate: (kind: "struct" | "enum") => void;
+  /** Omitted: this group's types are not made here (the editor's policy). */
+  onCreate?: ((kind: "struct" | "enum") => void) | undefined;
 }) {
   return (
     <section className="bf-types__group" aria-label={`${title} types`}>
@@ -151,15 +166,69 @@ function TypeGroup({
         ))}
         {types.length === 0 ? <li className="bf-muted bf-types__none">none</li> : null}
       </ul>
-      <div className="bf-types__adds">
-        <AddRow label={`Add struct to ${title}`} onAdd={() => onCreate("struct")}>
-          struct
-        </AddRow>
-        <AddRow label={`Add enum to ${title}`} onAdd={() => onCreate("enum")}>
-          enum
-        </AddRow>
-      </div>
+      {onCreate ? (
+        <div className="bf-types__adds">
+          <AddRow label={`Add struct to ${title}`} onAdd={() => onCreate("struct")}>
+            struct
+          </AddRow>
+          <AddRow label={`Add enum to ${title}`} onAdd={() => onCreate("enum")}>
+            enum
+          </AddRow>
+        </div>
+      ) : null}
     </section>
+  );
+}
+
+/** A type this editor shows but doesn't change (its policy): name, description, what it extends, its fields or values. */
+function TypeView({ decl, scope, local }: { decl: TypeDecl; scope: TypeScope | undefined; local: boolean }) {
+  const layout = decl.kind === "struct" && scope ? structLayout(decl, (id) => scope.getType(id)?.decl) : undefined;
+  const fields = decl.kind === "struct" ? (layout?.fields ?? decl.fields.filter((f) => !f.static)) : [];
+  const statics = decl.kind === "struct" ? [...(layout?.statics.values() ?? [])] : [];
+  return (
+    <div className="bf-type-editor bf-type-editor--readonly">
+      <header className="bf-type-editor__head">
+        <span className={`bf-kind bf-kind--${decl.kind}`} aria-hidden="true">
+          {decl.kind === "struct" ? "S" : "E"}
+        </span>
+        <span className="bf-type-editor__name bf-code">{decl.name}</span>
+        <Badge tone="lavender">{decl.kind}</Badge>
+        <Badge tone="stone">{local ? "local" : "global"}</Badge>
+        <Badge tone="stone">read-only</Badge>
+      </header>
+      {decl.description ? <p className="bf-muted">{decl.description}</p> : null}
+      {decl.kind === "struct" && decl.extends ? <p className="bf-muted">Extends {scope?.getType(decl.extends)?.decl.name ?? decl.extends}</p> : null}
+      <div className="bf-fields" role="group" aria-label={decl.kind === "struct" ? `Fields of ${decl.name}` : `Values of ${decl.name}`}>
+        {decl.kind === "struct"
+          ? [
+              ...fields.map((f) => (
+                <div key={`f:${f.name}`} className="bf-field-row">
+                  <div className="bf-field-row__main">
+                    <span className="bf-field-row__name">{f.name}</span>
+                    <span className="bf-muted bf-code">{scope ? formatType(f.type, scope) : ""}</span>
+                  </div>
+                </div>
+              )),
+              ...statics.map((st) => (
+                <div key={`s:${st.field.name}`} className="bf-field-row">
+                  <div className="bf-field-row__main">
+                    <span className="bf-field-row__name">{st.field.name}</span>
+                    <span className="bf-muted bf-code">= {JSON.stringify(st.value)}</span>
+                    <Badge tone="lavender">static</Badge>
+                  </div>
+                </div>
+              )),
+            ]
+          : decl.members.map((m) => (
+              <div key={m.value} className="bf-field-row">
+                <div className="bf-field-row__main">
+                  <span className="bf-field-row__name bf-code">{m.value}</span>
+                  {m.label ? <span className="bf-muted">{m.label}</span> : null}
+                </div>
+              </div>
+            ))}
+      </div>
+    </div>
   );
 }
 

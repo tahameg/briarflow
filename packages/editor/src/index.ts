@@ -15,6 +15,8 @@
 export const PACKAGE_NAME = "@briarflow/editor";
 
 export { createEditorStore, isRunFinished } from "./store.js";
+export { ALLOW_ALL, allowsCommand } from "./policy.js";
+export type { CommandProbe, EditorPolicy } from "./policy.js";
 export { clientBackend, isCommandRejection, isRevisionConflict } from "./backend.js";
 export type { BackendApplyInput, BackendApplyResult, BackendRunOptions, EditorBackend } from "./backend.js";
 export { catalogFromNodeTypes, definitionFromDescriptor } from "./catalog.js";

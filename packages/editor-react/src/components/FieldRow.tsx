@@ -4,6 +4,7 @@
  * such as defaults and access, `×` to remove. Right-click: rename, list toggle, the caller's
  * `menuItems`, remove (plus whatever contributors add for `menuTarget`).
  */
+import { formatType } from "@briarflow/core";
 import { useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import type { TypeRef, TypeScope } from "@briarflow/core";
@@ -21,8 +22,10 @@ export interface FieldRowProps {
   kind: string;
   type: TypeRef;
   scope: TypeScope | undefined;
-  onRename: (name: string) => void;
-  onSetType: (shorthand: string) => void;
+  /** Omitted: the name is shown, not editable (e.g. the editor's policy doesn't offer renaming). */
+  onRename?: (name: string) => void;
+  /** Omitted: the type is shown, not editable. */
+  onSetType?: (shorthand: string) => void;
   onRemove?: () => void;
   /** Open the name for editing (a row a "+" just created). */
   autoEdit?: boolean;
@@ -53,8 +56,8 @@ export function FieldRow({ name, kind, type, scope, onRename, onSetType, onRemov
   const onContextMenu = (e: ReactMouseEvent) => {
     if (isTypingTarget(e.target)) return;
     const items: ContextMenuItem[] = [
-      { id: "rename", label: "Rename", order: 200, run: () => setRenaming(true) },
-      { id: "list", label: array ? "Make single value" : "Make list", order: 200, run: () => onSetType(toggleArray(type, scope)) },
+      ...(onRename ? [{ id: "rename", label: "Rename", order: 200, run: () => setRenaming(true) }] : []),
+      ...(onSetType ? [{ id: "list", label: array ? "Make single value" : "Make list", order: 200, run: () => onSetType(toggleArray(type, scope)) }] : []),
       ...(details ? [{ id: "details", label: open ? "Hide details" : "Details", order: 300, run: () => setOpen((o) => !o) }] : []),
       ...(menuItems ?? []),
       ...(onRemove ? [{ id: "remove", label: `Remove ${kind}`, order: 900, danger: true, run: onRemove }] : []),
@@ -65,18 +68,26 @@ export function FieldRow({ name, kind, type, scope, onRename, onSetType, onRemov
     <div className={open ? "bf-field-row bf-field-row--open" : "bf-field-row"}>
       <div className="bf-field-row__main" onContextMenu={onContextMenu}>
         {lead}
-        <EditableName
-          className="bf-field-row__name"
-          value={name}
-          label={`Name of ${kind} ${name}`}
-          autoEdit={(autoEdit ?? false) || renaming}
-          onEditEnd={() => {
-            setRenaming(false);
-            onEditEnd?.();
-          }}
-          onCommit={onRename}
-        />
-        <TypePicker type={type} scope={scope} label={`Type of ${kind} ${name}`} onCommit={onSetType} />
+        {onRename ? (
+          <EditableName
+            className="bf-field-row__name"
+            value={name}
+            label={`Name of ${kind} ${name}`}
+            autoEdit={(autoEdit ?? false) || renaming}
+            onEditEnd={() => {
+              setRenaming(false);
+              onEditEnd?.();
+            }}
+            onCommit={onRename}
+          />
+        ) : (
+          <span className="bf-field-row__name">{name}</span>
+        )}
+        {onSetType ? (
+          <TypePicker type={type} scope={scope} label={`Type of ${kind} ${name}`} onCommit={onSetType} />
+        ) : (
+          <code className="bf-code bf-field-row__type">{formatType(type, scope)}</code>
+        )}
         <span className="bf-field-row__end">
           {trail}
           {details ? (

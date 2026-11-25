@@ -401,3 +401,23 @@ describe("subscription semantics", () => {
     expect(a).toBe(b);
   });
 });
+
+describe("policy (editor-policy.md)", () => {
+  it("refuses a batch with a command the policy doesn't offer, and changes nothing", async () => {
+    const { store, backend } = await setup({ policy: { allows: (c) => c.op !== "node.add" || c.type !== "mock.forbidden" } });
+    expect(store.policy.allows({ op: "node.add", type: "mock.x" })).toBe(true);
+    const before = nodeIds(store);
+    const r = store.dispatch([add("n_ok"), { ...add("n_no"), type: "mock.forbidden" } as Command]);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatchObject({ code: "editor.not_allowed", commandIndex: 1 });
+    expect(nodeIds(store)).toEqual(before);
+    await tick();
+    expect(backend.applyCalls).toHaveLength(0);
+    expect(store.dispatch(add("n_ok")).ok).toBe(true);
+  });
+
+  it("allows everything by default", async () => {
+    const { store } = await setup();
+    expect(store.policy.allows({ op: "global.create" })).toBe(true);
+  });
+});

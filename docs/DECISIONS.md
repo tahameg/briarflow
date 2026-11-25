@@ -276,3 +276,8 @@ Phase-1 contract decisions (lead):
     struct; the split lives on the instance (`split` paths) and the runtime folds and spreads
     members. Splitting or collapsing drops the edges that no longer fit (undo restores them).
     Alternative rejected: inserting Make / Break nodes (more nodes and wires for every struct).
+69. **The editor is shaped by a policy, not by forks.** An embedding passes `EditorPolicy.allows(command)`; the store
+    refuses what it doesn't allow and every component that offers a command asks it first (editor-policy.md).
+    One rule for both halves, so a host can't forget a button. Alternatives rejected: a flag per feature (an endless
+    list, and the store would not enforce it); hiding components (types and globals must stay visible and usable).
+

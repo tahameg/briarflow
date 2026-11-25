@@ -32,7 +32,11 @@ export function NodePalette({ flowId: flowIdProp }: NodePaletteProps) {
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   // Member nodes come from a dropped wire (they need the value's type), not from the palette.
-  const descriptors = useMemo(() => (catalog?.descriptors() ?? nodeTypes?.nodes ?? []).filter((d) => d.type !== MEMBER_NODE_TYPES.get && d.type !== MEMBER_NODE_TYPES.set), [catalog, nodeTypes]);
+  const policy = store.policy;
+  const descriptors = useMemo(
+    () => (catalog?.descriptors() ?? nodeTypes?.nodes ?? []).filter((d) => d.type !== MEMBER_NODE_TYPES.get && d.type !== MEMBER_NODE_TYPES.set && policy.allows({ op: "node.add", flowId, type: d.type })),
+    [catalog, nodeTypes, policy, flowId],
+  );
   const groups = useMemo(() => paletteGroups(descriptors, search), [descriptors, search]);
 
   const add = (type: string) => {

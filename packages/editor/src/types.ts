@@ -1,6 +1,7 @@
 /**
  * Public types of the editor store.
  */
+import type { EditorPolicy } from "./policy.js";
 import type { ApplyResult, BatchResult, Command, applyCommands } from "@briarflow/authoring";
 import type { NodeTypesInfo } from "@briarflow/client";
 import type { Clock, ContextDocument, Diagnostic, IdGenerator, NodeCatalog, NodePack, Run, Viewport } from "@briarflow/core";
@@ -125,6 +126,8 @@ export interface EditorStoreOptions {
   frontendNodes?: Readonly<Record<string, FrontendNodeHandler>>;
   /** Keeps `runInputs` across reloads (e.g. `localStorage`). Values that are not JSON are dropped. */
   runInputsStorage?: KeyValueStorage;
+  /** What users may change here (editor-policy.md). Default: everything (`ALLOW_ALL`). */
+  policy?: EditorPolicy;
 }
 
 /** The part of `Storage` the store uses. Errors (private mode, quota) are ignored. */
@@ -153,6 +156,8 @@ export type EditorListener = () => void;
  * and with any other framework.
  */
 export interface EditorStore {
+  /** What users may change here (the store refuses the rest with `editor.not_allowed`). */
+  readonly policy: EditorPolicy;
   getState(): EditorState;
   subscribe(listener: EditorListener): () => void;
   /** Settles after the first load attempt (never rejects; see `status` / `error`). */

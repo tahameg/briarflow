@@ -260,6 +260,12 @@ Goal: studio → build flow → run on real server → see results (mock + Anthr
   (74 commands); right-click Split / Collapse on ports in the canvas (execution.md §8).
 - Verified: `npm test` 2364 passed (2 skipped), `npm run typecheck` clean.
 
+### Editor policy (2026-11-26, DECISIONS #69)
+- `EditorPolicy` on the store (`policy`, `editor.not_allowed`), `usePolicy()`; signature rows, canvas menu, palette,
+  variables, globals and types panels follow it (read-only views instead of editors); FieldRow takes optional
+  `onRename` / `onSetType`. Fixed on the way: new variables, globals and signature entries were made with the old
+  `text` type. Spec: docs/specs/editor-policy.md. Verified: `npm test` 2368 passed, typecheck clean.
+
 ### After MVP (next)
 - Platform architecture proposal (scopes, sessions, plugins and the plugin registry, flow
   versions, the studio as a component): `docs/proposals/platform-architecture.md`.
