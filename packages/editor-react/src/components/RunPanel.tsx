@@ -9,7 +9,7 @@ import type { Diagnostic, FieldDecl, MediaRef, SerializedError, TypeScope } from
 import { isRunFinished } from "@briarflow/editor";
 import type { EditorStore, RunState } from "@briarflow/editor";
 import { useEditorState, useEditorStore, useFlowId, useLocalToasts, useMedia, useMediaEntry } from "../context.js";
-import { isMediaRef, mediaHref, previewValue } from "../values.js";
+import { mediaHref, mediaRefIn, previewValue } from "../values.js";
 import { Badge, Button, EmptyState, SectionHead, StatusDot } from "./ui.js";
 import type { DotState, Tone } from "./ui.js";
 import { ValueEditor } from "./ValueEditor.js";
@@ -282,8 +282,9 @@ function OutputMedia({ value, mediaUrl }: { value: MediaRef; mediaUrl: ((id: str
 function OutputValue({ value, mediaUrl }: { value: unknown; mediaUrl: ((id: string) => string) | undefined }) {
   if (value === undefined) return <span className="bf-muted">—</span>;
   if (typeof value === "string") return <pre className="bf-pre">{value}</pre>;
-  if (isMediaRef(value)) return <OutputMedia value={value} mediaUrl={mediaUrl} />;
-  if (Array.isArray(value) && value.some(isMediaRef)) {
+  const ref = mediaRefIn(value);
+  if (ref) return <OutputMedia value={ref} mediaUrl={mediaUrl} />;
+  if (Array.isArray(value) && value.some((v) => mediaRefIn(v) !== undefined)) {
     return (
       <div className="bf-run__gallery">
         {value.map((v, i) => (

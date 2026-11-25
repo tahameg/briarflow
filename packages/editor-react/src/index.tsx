@@ -106,5 +106,5 @@ export { NODE_CONFIG_MIME, NODE_TYPE_MIME, initialConfig, paletteGroups, snap } 
 export { nextName, shapeShorthand, toggleArray, typeShape } from "./fields.js";
 export type { TypeShape } from "./fields.js";
 export type { PaletteGroup } from "./palette.js";
-export { formatBytes, formatDuration, initialValue, isMediaRef, mediaHref, previewValue, widgetKind } from "./values.js";
+export { formatBytes, formatDuration, initialValue, isMediaRef, mediaHref, mediaRefIn, mediaRefsIn, previewValue, widgetKind } from "./values.js";
 export type { WidgetKind } from "./values.js";

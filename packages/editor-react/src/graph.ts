@@ -42,7 +42,7 @@ import type {
 } from "@briarflow/core";
 import type { NodeRunState, RunState } from "@briarflow/editor";
 import { isListType, ledFamily, nodeAccent, typeStyle } from "./theme.js";
-import { isMediaRef } from "./values.js";
+import { mediaRefsIn } from "./values.js";
 import type { BriarToken, LedFamily, NamedKindLookup, TypeStyle } from "./theme.js";
 
 /** One port of a node on the canvas. */
@@ -484,7 +484,7 @@ function mediaPreviews(ports: readonly PortView[], values: Readonly<Record<strin
     const kind = visualMediaKind(p.type);
     if (!kind) continue;
     const value = values?.[p.name];
-    const refs = (Array.isArray(value) ? value.flat() : [value]).filter(isMediaRef);
+    const refs = mediaRefsIn(value);
     out.push({ port: p.name, title: p.title, kind, refs });
   }
   return out;

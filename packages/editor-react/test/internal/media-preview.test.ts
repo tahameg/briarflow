@@ -43,4 +43,11 @@ describe("media previews", () => {
     const after = buildFlowView(doc(), "flow_f", catalog, [], run)!;
     expect(after.byId.get("n_split")!.media?.map((m) => m.refs.length)).toEqual([1, 1, 1, 0]);
   });
+
+  it("reads media values as nodes give them (types v2: the ref in `data`)", () => {
+    const value = { data: { mediaId: "med_2" }, mime: "image/png", bytes: 10, width: 2, height: 2 };
+    const run = { flowId: "flow_f", nodes: { n_split: { status: "done", outputs: { red: value, green: [value, [value]], blue: null, alpha: img } } } } as unknown as RunState;
+    const view = buildFlowView(doc(), "flow_f", catalog, [], run)!;
+    expect(view.byId.get("n_split")!.media?.map((m) => m.refs.map((r) => r.mediaId))).toEqual([["med_2"], ["med_2", "med_2"], [], ["med_1"]]);
+  });
 });

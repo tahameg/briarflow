@@ -110,6 +110,19 @@ export function initialValue(type: TypeRef, scope: TypeScope | undefined): unkno
 
 export { isMediaRef };
 
+/** The media ref in a value: a media value (`Image`, `Video`…: its `data`) or a bare ref. */
+export function mediaRefIn(value: unknown): MediaRef | undefined {
+  if (isMediaRef(value)) return value;
+  if (typeof value === "object" && value !== null && !Array.isArray(value) && isMediaRef((value as { data?: unknown }).data)) return (value as { data: MediaRef }).data;
+  return undefined;
+}
+
+/** The media refs in a value or a list of them (nested lists flattened). */
+export function mediaRefsIn(value: unknown): MediaRef[] {
+  const items = Array.isArray(value) ? (value as unknown[]).flat(Infinity) : [value];
+  return items.map(mediaRefIn).filter((r): r is MediaRef => r !== undefined);
+}
+
 /** Browser URL of a media value (`mediaUrl(id)`; the server redirects links to the web). */
 export function mediaHref(ref: MediaRef, mediaUrl: ((mediaId: string) => string) | undefined): string | undefined {
   return mediaUrl ? mediaUrl(ref.mediaId) : undefined;
@@ -121,8 +134,7 @@ export function previewValue(value: unknown, max = 60): string {
   if (value === undefined) s = "—";
   else if (value === null) s = "none";
   else if (typeof value === "string") s = JSON.stringify(value);
-  else if (isMediaRef(value)) s = `media ${value.mediaId}`;
-  else if (typeof value === "object" && isMediaRef((value as { data?: unknown }).data)) s = `media ${(value as { data: MediaRef }).data.mediaId}`;
+  else if (mediaRefIn(value)) s = `media ${mediaRefIn(value)!.mediaId}`;
   else s = JSON.stringify(value) ?? String(value);
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaRef } from "@briarflow/core";
 import type { ConsoleKind, ConsoleLine } from "@briarflow/editor";
 import { useEditorState, useEditorStore, useMedia, useMediaEntry } from "../context.js";
-import { formatBytes, isMediaRef, mediaHref } from "../values.js";
+import { formatBytes, mediaHref, mediaRefsIn } from "../values.js";
 
 /** Props of {@link ConsolePanel}. */
 export interface ConsolePanelProps {
@@ -127,7 +127,7 @@ function Row({ line, onSelect }: { line: ConsoleLine; onSelect: (() => void) | u
 }
 
 function OutputCell({ line }: { line: ConsoleLine }) {
-  const refs = isMediaRef(line.value) ? [line.value] : Array.isArray(line.value) ? line.value.filter(isMediaRef) : [];
+  const refs = mediaRefsIn(line.value);
   if (refs.length === 0) return <>{line.text}</>;
   return (
     <span className="bf-console__media">
