@@ -76,6 +76,8 @@ export interface PortView {
   member?: { of: string; field: string };
   /** A struct port that can be split into its members. */
   splittable: boolean;
+  /** Outputs: the execution output this value belongs to; shown next to that line. */
+  line?: string;
 }
 
 /** One node on the canvas. */
@@ -290,6 +292,7 @@ export function buildFlowView(
     if (p.member !== undefined) view.member = p.member;
     if (p.description !== undefined) view.description = p.description;
     if (p.widget !== undefined) view.widget = p.widget;
+    if (p.line !== undefined) view.line = p.line;
     if (p.hasDefault) view.default = p.default;
     if (dir === "in") {
       const src = incoming.get(`${node.id}\u0000${p.name}`);

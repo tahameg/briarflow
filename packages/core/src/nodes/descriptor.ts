@@ -18,6 +18,8 @@ export interface PortDescriptor {
   description?: string;
   default?: unknown;
   widget?: PortWidget | null;
+  /** Outputs: the execution output this value belongs to. */
+  line?: string;
 }
 
 /** One config field in a descriptor. */
@@ -178,6 +180,7 @@ function ports(map: PortMap, isInput: boolean): PortDescriptor[] {
     if (p?.description !== undefined) d.description = p.description;
     if (p?.default !== undefined) d.default = cloneJson(p.default);
     if (isInput) d.widget = p?.widget ?? null;
+    else if (typeof p?.line === "string") d.line = p.line;
     return d;
   });
 }

@@ -200,6 +200,7 @@ export type {
   CfgChoiceOptions,
   CfgGlobalOptions,
   CfgIntOptions,
+  CfgPortsOptions,
   CfgTextOptions,
   CfgTypeIdOptions,
   ConfigBuilder,
@@ -209,6 +210,7 @@ export type {
   ConfigFieldValue,
   ConfigMap,
   ConfigValues,
+  PortDecl,
 } from "./nodes/config.js";
 export { defineLoop, defineNode, variant, variantDefinition } from "./nodes/define.js";
 export type {

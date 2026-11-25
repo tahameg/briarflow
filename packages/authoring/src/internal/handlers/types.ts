@@ -115,6 +115,7 @@ export function findTypeUsages(doc: ContextDocument, catalog: NodeCatalog, typeI
         const kind = fields[k]?.kind;
         if (kind === "typeId" && v === typeId) used = true;
         if (kind === "type" && typeof v === "object" && v !== null && refs(v as TypeRef, typeId)) used = true;
+        if (kind === "ports" && Array.isArray(v) && v.some((e: { type?: TypeRef }) => e && typeof e.type === "object" && refs(e.type, typeId))) used = true;
       }
       for (const b of Object.values(n.typeBindings ?? {})) if (refs(b, typeId)) used = true;
       if (used) {

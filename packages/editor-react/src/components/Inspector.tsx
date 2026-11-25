@@ -14,7 +14,8 @@ import { DiagnosticsList } from "./DiagnosticsList.js";
 import { VariantSelect } from "./nodeParts.js";
 import { deleteSelection } from "./selection.js";
 import { TypePicker } from "./TypePicker.js";
-import { Badge, Button, EmptyState, InlineText, TypeChip } from "./ui.js";
+import { AddRow, Badge, Button, EditableName, EmptyState, InlineText, TypeChip } from "./ui.js";
+import { addPort, declaredPorts, describePort, removePort, renamePort, retypePort } from "../userPorts.js";
 import { ValueEditor } from "./ValueEditor.js";
 import { SignatureEditor } from "./VariablesPanel.js";
 
@@ -221,7 +222,13 @@ function ConfigEditor({ doc, flowId, node }: { doc: ContextDocument; flowId: str
   };
   return (
     <div className="bf-config">
-      {Object.entries(node.definition?.config ?? {}).map(([key, field]) => (
+      {Object.entries(node.definition?.config ?? {}).map(([key, field]) => field.kind === "ports" ? (
+        <div key={key} className="bf-field" role="group" aria-label={field.title ?? key}>
+          <span className="bf-field__label">{field.title ?? key}</span>
+          <PortsEditor flowId={flowId} node={node} fieldKey={key} scope={scope} />
+          {field.description ? <span className="bf-field__hint">{field.description}</span> : null}
+        </div>
+      ) : (
         <label key={key} className="bf-field">
           <span className="bf-field__label">
             {field.title ?? key}
@@ -231,6 +238,55 @@ function ConfigEditor({ doc, flowId, node }: { doc: ContextDocument; flowId: str
           {field.description ? <span className="bf-field__hint">{field.description}</span> : null}
         </label>
       ))}
+    </div>
+  );
+}
+
+/** A `cfg.ports` field: the inputs the user declared on the node (name, type, what it is for), and "+" for another. */
+function PortsEditor({ flowId, node, fieldKey, scope }: { flowId: string; node: NodeView; fieldKey: string; scope: TypeScope }) {
+  const dispatch = useDispatch();
+  const store = useEditorStore();
+  const target = { flowId, nodeId: node.id, config: node.instance.config, key: fieldKey };
+  const ports = declaredPorts(node.instance.config, fieldKey);
+  const wireOf = (name: string) => {
+    const src = node.inputs.find((p) => p.name === name)?.source;
+    return src ? { edgeId: src.edgeId, nodeId: src.nodeId, port: src.port } : undefined;
+  };
+  return (
+    <div className="bf-fields bf-fields--wide">
+      {ports.length === 0 ? <p className="bf-muted">No inputs yet.</p> : null}
+      {ports.map((p) => (
+        <div className="bf-field-row" key={p.name}>
+          <div className="bf-field-row__main">
+            <EditableName className="bf-field-row__name" value={p.name} label={`Name of input ${p.name}`} onCommit={(n) => dispatch(renamePort(target, p.name, n, wireOf(p.name)))} />
+            <TypePicker
+              compact
+              type={p.type}
+              scope={scope}
+              label={`Type of input ${p.name}`}
+              onCommit={(t) => {
+                const r = store.dispatch(retypePort(target, p.name, t, wireOf(p.name)));
+                if (!r.ok) dispatch(retypePort(target, p.name, t, wireOf(p.name), false));
+              }}
+            />
+            <span className="bf-field-row__end">
+              <button type="button" className="bf-icon-btn bf-icon-btn--danger" aria-label={`Remove input ${p.name}`} title="Remove input" onClick={() => dispatch(removePort(target, p.name, wireOf(p.name)))}>
+                ×
+              </button>
+            </span>
+          </div>
+          <input
+            className="bf-input"
+            aria-label={`What input ${p.name} is for`}
+            placeholder="What it is for (optional)"
+            defaultValue={p.description ?? ""}
+            onBlur={(e) => e.target.value !== (p.description ?? "") && dispatch(describePort(target, p.name, e.target.value))}
+          />
+        </div>
+      ))}
+      <AddRow label="Add input" onAdd={() => dispatch(addPort(target).commands)}>
+        input
+      </AddRow>
     </div>
   );
 }
@@ -293,6 +349,8 @@ function ConfigFieldEditor({
       );
     case "flowVariable":
       return select((flow?.variables ?? []).map((v) => ({ value: v.id, label: v.name })));
+    case "ports":
+      return null;
     case "global":
       return select(doc.globals.filter((g) => !field.writable || g.access === "readwrite").map((g) => ({ value: g.id, label: `${g.name}${g.access === "readonly" ? " (readonly)" : ""}` })));
   }

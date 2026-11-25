@@ -28,6 +28,11 @@ export interface PortOptions<V = UnknownValue> {
   /** Inputs only: used when unconnected and without a constant. Validated at definition time. */
   default?: V;
   widget?: PortWidget;
+  /**
+   * Outputs of flow control nodes only: the execution output this value belongs to. Editors show
+   * the port next to that line (like `error` next to `failed`); it is an ordinary data output.
+   */
+  line?: string;
 }
 
 /** A port: a bare `TypeSpec` or a spec with metadata. */
@@ -610,7 +615,7 @@ function checkConversion(inputs: PortMap, outputs: PortMap, pure: boolean, dynam
 
 const NODE_COLORS: readonly NodeColor[] = ["mint", "lavender", "peach", "sky", "pink", "yellow"];
 const PORT_WIDGETS: readonly PortWidget[] = ["textarea", "slider", "color", "password"];
-const CONFIG_KINDS: readonly ConfigFieldKind[] = ["text", "int", "boolean", "choice", "type", "typeId", "flowVariable", "global"];
+const CONFIG_KINDS: readonly ConfigFieldKind[] = ["text", "int", "boolean", "choice", "type", "typeId", "flowVariable", "global", "ports"];
 const DEFINITION_SCOPE = createTypeScope({});
 
 function normalizeRetry(type: string, retry: number | RetryPolicy | undefined): RetryPolicy {
@@ -717,6 +722,9 @@ function checkConfig(type: string, config: ConfigMap): void {
         if (!(field.choices ?? []).includes(d as string)) {
           fail(`has default ${JSON.stringify(d)}, which is not one of the choices ${(field.choices ?? []).join(", ")}.`);
         }
+        break;
+      case "ports":
+        if (!Array.isArray(d)) fail(`has default ${JSON.stringify(d)}, which is not a list of inputs.`);
         break;
       default:
         if (typeof d !== "string" && field.kind !== "type") fail(`has default ${JSON.stringify(d)}, which is not an id.`);

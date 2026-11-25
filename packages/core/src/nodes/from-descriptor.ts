@@ -192,6 +192,7 @@ function portMap(ports: readonly PortDescriptor[]): PortMap {
     if (p.description !== undefined) port.description = p.description;
     if (p.default !== undefined) port.default = cloneJson(p.default) as NonNullable<PortOptions["default"]>;
     if (p.widget !== undefined && p.widget !== null) port.widget = p.widget;
+    if (typeof p.line === "string") port.line = p.line;
     out[p.name] = port;
   }
   return out;

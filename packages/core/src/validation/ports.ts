@@ -19,7 +19,7 @@ import { flowNotFound, scopeForFlow } from "../types/scope.js";
 import { formatType } from "../types/shorthand.js";
 import { collectNamedIds, containsVar, isBareName, mapNamedIds, typeRefShapeProblem } from "../types/walk.js";
 import { jsonEquals } from "../util/json.js";
-import { isValidFieldName } from "../util/names.js";
+import { isValidFieldName, RESERVED_FIELD_NAMES } from "../util/names.js";
 import { titleFromName } from "../util/titles.js";
 import { structLayout } from "../types/layout.js";
 import type { Diagnostic } from "./diagnostic.js";
@@ -38,6 +38,8 @@ export interface ResolvedPort {
   hasDefault: boolean;
   default?: unknown;
   widget?: PortWidget;
+  /** Outputs: the execution output this value belongs to (`PortOptions.line`). */
+  line?: string;
   /** On a member port of a split struct port (execution.md §8): the split port's path and the field. */
   member?: { of: string; field: string };
 }
@@ -257,6 +259,7 @@ function resolveNode(
         p.default = parts.default;
       }
       if (parts.widget !== undefined) p.widget = parts.widget;
+      if (!isInput && typeof parts.line === "string") p.line = parts.line;
       out.push(p);
     }
     return out;
@@ -453,6 +456,28 @@ export function checkConfig(
         const kind = field.typeKind ?? "any";
         if (!entry) unknownRef(key, "type", v);
         else if (kind !== "any" && entry.decl.kind !== kind) unknownRef(key, kind, v, ` (it is ${entry.decl.kind === "enum" ? "an enum" : "a struct"})`);
+        break;
+      }
+      case "ports": {
+        if (!Array.isArray(v)) {
+          invalid(key, "must be a list of inputs ({ name, type })");
+          break;
+        }
+        const seen = new Set<string>();
+        v.forEach((entry: unknown, i: number) => {
+          const e = (typeof entry === "object" && entry !== null ? entry : {}) as { name?: unknown; type?: unknown; description?: unknown };
+          if (typeof e.name !== "string" || !isValidFieldName(e.name) || RESERVED_FIELD_NAMES.includes(e.name)) {
+            invalid(key, `[${i}] needs a valid name (letters, digits and _; start with a letter or _)`);
+            return;
+          }
+          if (seen.has(e.name.toLowerCase())) invalid(key, `has two inputs named "${e.name}"`);
+          seen.add(e.name.toLowerCase());
+          if (e.description !== undefined && typeof e.description !== "string") invalid(key, `[${i}].description must be text`);
+          const problem = typeRefShapeProblem(e.type, `${key}[${i}].type`);
+          if (problem) invalid(key, `[${i}] "${e.name}" must have a type (${problem.path} ${problem.reason})`);
+          else if (containsVar(e.type as TypeRef)) invalid(key, `[${i}] "${e.name}" cannot have a generic type`);
+          else for (const id of collectNamedIds(e.type as TypeRef)) if (!scope.getType(id)) unknownRef(key, "type", id);
+        });
         break;
       }
       case "flowVariable":

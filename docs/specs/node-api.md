@@ -217,8 +217,13 @@ type Port<V> = TypeSpec<V> | {
   description?: string;
   default?: V;             // used when the input is unconnected and has no constant
   widget?: "textarea" | "slider" | "color" | "password";   // UI hint, optional
+  line?: string;           // outputs of flow control nodes: the execution output this value belongs to
 };
 ```
+
+- `line` (2026-11-26): an output of a flow control node may name one of its execution outputs;
+  editors show it right under that line (as `error` sits under `failed`). It is an ordinary
+  data output: `run` returns it and wires read it like any other. Descriptors carry it.
 
 - Port names follow field-name rules (types.md §1). Inputs and outputs are separate
   namespaces (a node may have input `image` and output `image`).
@@ -306,7 +311,14 @@ cfg.type({ title? })                         // a TypeRef (shorthand accepted in
 cfg.typeId({ kind: "struct" | "enum" | "any" })
 cfg.flowVariable()                           // a variable id of the node's flow
 cfg.global({ writable?: boolean })           // a global id; writable:true rejects readonly globals
+cfg.ports({ title? })                        // inputs the user declares: [{ name, type, description? }], default []
 ```
+
+`cfg.ports` (2026-11-26): the user adds, renames, retypes and removes inputs on the node ("+ input"
+under its inputs, the name and type on each row) and in the inspector. Names follow port-name rules,
+unique ignoring case; types are checked like `cfg.type` (shorthand accepted in commands). The
+node's `resolvePorts` must give one input per entry with the entry's name; the editor moves or
+drops the wire on a renamed, retyped or removed input in the same batch.
 
 Every field is required unless it has a `default` or `{ optional: true }`. Validation errors
 use `config.invalid` / `config.unknown_ref` (commands.md §7).

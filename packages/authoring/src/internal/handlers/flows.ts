@@ -228,6 +228,7 @@ export function flowDuplicate(ctx: Ctx, p: Payload): Effect {
         const kind = fields[k]?.kind;
         if (kind === "typeId" && typeof v === "string") config[k] = typeIds[v] ?? v;
         else if (kind === "type" && typeof v === "object" && v !== null) config[k] = remap(v as TypeRef);
+        else if (kind === "ports" && Array.isArray(v)) config[k] = v.map((e: { type?: TypeRef }) => (e && typeof e.type === "object" ? { ...e, type: remap(e.type) } : e));
         else config[k] = v;
       }
       next = { ...next, config };

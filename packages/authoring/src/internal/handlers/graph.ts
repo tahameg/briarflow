@@ -56,6 +56,13 @@ function prepareConfig(ctx: Ctx, def: AnyNodeDefinition, flow: FlowDocument, raw
     if (value === undefined) continue;
     if (fields[key]?.kind === "type" && typeof value === "string") {
       config[key] = resolveTypeInput(ctx, value, scope, `${def.type} config.${key}`, `config.${key}`);
+    } else if (fields[key]?.kind === "ports" && Array.isArray(value)) {
+      config[key] = value.map((entry: unknown, i: number) => {
+        const e = entry as { type?: unknown } | null;
+        return e && typeof e === "object" && typeof e.type === "string"
+          ? { ...e, type: resolveTypeInput(ctx, e.type, scope, `${def.type} config.${key}[${i}].type`, `config.${key}[${i}].type`) }
+          : entry;
+      });
     } else config[key] = value;
   }
   checkConfig(ctx, def, flow, config);

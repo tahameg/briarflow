@@ -4,7 +4,17 @@
 import type { TypeRef } from "../types/ir.js";
 
 /** Kinds of config fields. */
-export type ConfigFieldKind = "text" | "int" | "boolean" | "choice" | "type" | "typeId" | "flowVariable" | "global";
+export type ConfigFieldKind = "text" | "int" | "boolean" | "choice" | "type" | "typeId" | "flowVariable" | "global" | "ports";
+
+/**
+ * One input a user declares on a node (`cfg.ports`): its name, its type and what it is for.
+ * The node's `resolvePorts` turns the list into input ports of the same names.
+ */
+export interface PortDecl {
+  name: string;
+  type: TypeRef;
+  description?: string;
+}
 
 /** Phantom key carrying the static config value type. */
 declare const configValueKey: unique symbol;
@@ -91,6 +101,10 @@ export interface CfgChoiceOptions<V extends string> extends ConfigFieldOptions {
 export interface CfgTypeIdOptions extends ConfigFieldOptions {
   kind?: "struct" | "enum" | "any";
 }
+/** Options of `cfg.ports`. */
+export interface CfgPortsOptions extends ConfigFieldOptions {
+  default?: PortDecl[];
+}
 /** Options of `cfg.global`. */
 export interface CfgGlobalOptions extends ConfigFieldOptions {
   writable?: boolean;
@@ -122,6 +136,11 @@ export interface ConfigBuilder {
   /** A global id of the context. */
   global(options?: CfgGlobalOptions & NotOptional): ConfigField<string>;
   global(options: CfgGlobalOptions & Optional): ConfigField<string | undefined>;
+  /**
+   * Inputs the user declares (name + type), edited on the node and in the inspector. The node's
+   * `resolvePorts` must give one input port per entry, with the entry's name.
+   */
+  ports(options?: CfgPortsOptions): ConfigField<PortDecl[]>;
 }
 
 function field<V>(kind: ConfigFieldKind, options: object | undefined, extra: object = {}): ConfigField<V> {
@@ -155,4 +174,5 @@ export const cfg: ConfigBuilder = {
   },
   flowVariable: (options?: object) => field<string>("flowVariable", options),
   global: (options?: object) => field<string>("global", options),
+  ports: (options?: object) => field<PortDecl[]>("ports", { default: [], ...(options ?? {}) }),
 } as ConfigBuilder;

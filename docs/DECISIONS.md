@@ -280,4 +280,9 @@ Phase-1 contract decisions (lead):
     refuses what it doesn't allow and every component that offers a command asks it first (editor-policy.md).
     One rule for both halves, so a host can't forget a button. Alternatives rejected: a flag per feature (an endless
     list, and the store would not enforce it); hiding components (types and globals must stay visible and usable).
-
+70. **Inputs a user declares and outputs that sit on a line are node API, not editor tricks.** `cfg.ports` holds
+    the inputs (name + type) a user adds to a node such as a prompt template, whose text may read only those;
+    `PortOptions.line` ties an output of a flow control node to one of its execution outputs (the value that line
+    carries, e.g. the chosen option's details). Both travel in descriptors, so a remote editor shows them.
+    Alternatives rejected: inferring inputs from the text (names typed by mistake become inputs, and nothing says
+    their type); one struct output for every line (it can't say which line it belongs to).

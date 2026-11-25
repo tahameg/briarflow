@@ -29,6 +29,7 @@ import type { Command, CommandOp } from "@briarflow/authoring";
 import { EXEC_FAILED, FLOW_INPUT_NODE_TYPE } from "@briarflow/core";
 import type { TypeScope } from "@briarflow/core";
 import { nextName } from "../fields.js";
+import { addPort, portsField, removePort, renamePort, retypePort } from "../userPorts.js";
 import { canConnect, planConnection } from "../graph.js";
 import { randomNodeId } from "../duplicate.js";
 import type { EdgeView, ExecEdgeView, NodeView, PortView } from "../graph.js";
@@ -436,8 +437,20 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
       title={port === "in" ? "Execution in" : port === EXEC_FAILED ? "Runs when this node fails" : port === "then" ? "Runs next" : `Runs on "${port}"`}
     />
   );
-  // Flow control nodes (Branch, Switch, loops) send the line down outputs of their own.
+  // Flow control nodes (Branch, Switch, loops) send the line down outputs of their own; outputs that belong to one
+  // of those lines (PortOptions.line) are shown right under it.
   const controlOutputs = view.exec.outputs.filter((p) => p !== "then" && p !== EXEC_FAILED);
+  const onLine = (port: string) => view.outputs.filter((p) => p.line === port);
+  const bodyOutputs = view.outputs.filter((p) => !p.line || !controlOutputs.includes(p.line));
+  // Inputs the user declares on the node (cfg.ports): renamed, retyped and removed on their rows, added with "+".
+  const store = useEditorStore();
+  const policy = usePolicy();
+  const portsKey = view.builtin ? undefined : portsField(view.definition);
+  const editPorts = portsKey !== undefined && policy.allows({ op: "node.setConfig", flowId, nodeId: view.id });
+  const declared = new Set(portsKey ? ((view.instance.config?.[portsKey] as { name?: string }[] | undefined) ?? []).map((p) => p.name) : []);
+  const [freshPort, setFreshPort] = useState<string | undefined>(undefined);
+  const portTarget = portsKey ? { flowId, nodeId: view.id, config: view.instance.config, key: portsKey } : undefined;
+  const wireOf = (p: PortView) => (p.source ? { edgeId: p.source.edgeId, nodeId: p.source.nodeId, port: p.source.port } : undefined);
   return (
     <div className={classes} title={failure ?? (view.idle ? "Not on the execution line: this node does not run." : undefined)}>
       <div className="bf-node__plate">
@@ -475,9 +488,14 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
         {controlOutputs.length > 0 ? (
           <div className="bf-node__xlines">
             {controlOutputs.map((port) => (
-              <div className="bf-node__row bf-node__row--out bf-node__row--xline" key={`x:${port}`}>
-                <span className="bf-node__label">{port}</span>
-                {execSocket(port, "source")}
+              <div key={`x:${port}`}>
+                <div className="bf-node__row bf-node__row--out bf-node__row--xline">
+                  <span className="bf-node__label">{port}</span>
+                  {execSocket(port, "source")}
+                </div>
+                {onLine(port).map((p) => (
+                  <OutputRow key={`o:${p.name}`} p={p} />
+                ))}
               </div>
             ))}
           </div>
@@ -502,7 +520,43 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
         {view.variant ? <VariantSelect variant={view.variant} label={view.title} onPick={(variant) => dispatch({ op: "node.setVariant", flowId, nodeId: view.id, variant })} /> : null}
         <div className="bf-node__body">
           {view.builtin ? <SignatureRows dir={view.type === FLOW_INPUT_NODE_TYPE ? "input" : "output"} ports={view.type === FLOW_INPUT_NODE_TYPE ? view.outputs : view.inputs} flowId={flowId} scope={scope} /> : null}
-          {!view.builtin && view.inputs.map((p) => (
+          {!view.builtin && view.inputs.map((p) => editPorts && portTarget && declared.has(p.name) ? (
+            <div className={p.errors.length ? "bf-node__row bf-node__row--sig bf-node__row--invalid" : "bf-node__row bf-node__row--sig"} key={`i:${p.name}`} title={`${p.name}: ${p.typeText}${p.description ? `\n${p.description}` : ""}${p.errors.length ? `\n${p.errors.join("\n")}` : ""}`}>
+              <Handle type="target" position={HandlePosition.Left} id={inHandle(p.name)} className={socketClass(p)} style={socketStyle(p)} aria-label={`input ${p.name}: ${p.typeText}`} />
+              <Led family={p.led} state={inputLed(p, running)} bar={p.list} />
+              <EditableName
+                className="bf-node__name"
+                value={p.name}
+                label={`Name of input ${p.name}`}
+                autoEdit={freshPort === p.name}
+                onEditEnd={() => setFreshPort(undefined)}
+                onCommit={(n) => dispatch(renamePort(portTarget, p.name, n, wireOf(p)))}
+              />
+              <TypePicker
+                compact
+                type={p.declaredType ?? p.type}
+                scope={scope}
+                label={`Type of input ${p.name}`}
+                onCommit={(t) => {
+                  // Keep the wire when the new type takes it; drop it otherwise.
+                  const r = store.dispatch(retypePort(portTarget, p.name, t, wireOf(p)));
+                  if (!r.ok) dispatch(retypePort(portTarget, p.name, t, wireOf(p), false));
+                }}
+              />
+              <button
+                type="button"
+                className="bf-icon-btn bf-icon-btn--danger bf-node__remove nodrag"
+                aria-label={`Remove input ${p.name}`}
+                title="Remove input"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dispatch(removePort(portTarget, p.name, wireOf(p)));
+                }}
+              >
+                ×
+              </button>
+            </div>
+          ) : (
             <div className={p.errors.length ? "bf-node__row bf-node__row--invalid" : "bf-node__row"} key={`i:${p.name}`} title={`${p.title}: ${p.typeText}${p.errors.length ? `\n${p.errors.join("\n")}` : ""}`}>
               <Handle
                 type="target"
@@ -535,22 +589,23 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
               )}
             </div>
           ))}
-          {!view.builtin && view.outputs.map((p) => (
-            <div className="bf-node__row bf-node__row--out" key={`o:${p.name}`} title={`${p.title}: ${p.typeText}`}>
-              <span className="bf-node__otype">{p.typeText}</span>
-              <span className="bf-node__label">{p.title}</span>
-              <Led family={p.led} state={outputLed(p)} bar={p.list} />
-              <Handle
-                type="source"
-                position={HandlePosition.Right}
-                id={outHandle(p.name)}
-                className={socketClass(p)}
-                style={socketStyle(p)}
-                aria-label={`output ${p.name}: ${p.typeText}`}
-              />
+          {editPorts && portTarget ? (
+            <div className="bf-node__row bf-node__row--add">
+              <AddRow
+                label="Add input"
+                onAdd={() => {
+                  const { commands, name } = addPort(portTarget);
+                  if (dispatch(commands).ok) setFreshPort(name);
+                }}
+              >
+                input
+              </AddRow>
             </div>
+          ) : null}
+          {!view.builtin && bodyOutputs.map((p) => (
+            <OutputRow key={`o:${p.name}`} p={p} />
           ))}
-          {!view.builtin && view.inputs.length === 0 && view.outputs.length === 0 ? <div className="bf-node__row bf-node__row--empty">no ports</div> : null}
+          {!view.builtin && !editPorts && view.inputs.length === 0 && view.outputs.length === 0 ? <div className="bf-node__row bf-node__row--empty">no ports</div> : null}
         </div>
         {view.media ? <MediaWindow media={view.media} nodeTitle={view.title} running={running} /> : null}
         {view.preview ? <footer className="bf-node__preview">{view.preview}</footer> : null}
@@ -563,6 +618,18 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
         <span className="bf-screw bf-screw--l" aria-hidden="true" />
         <span className="bf-screw bf-screw--r" aria-hidden="true" />
       </div>
+    </div>
+  );
+}
+
+/** A data output row (handle on the right). */
+function OutputRow({ p }: { p: PortView }) {
+  return (
+    <div className="bf-node__row bf-node__row--out" title={`${p.title}: ${p.typeText}${p.description ? `\n${p.description}` : ""}`}>
+      <span className="bf-node__otype">{p.typeText}</span>
+      <span className="bf-node__label">{p.title}</span>
+      <Led family={p.led} state={outputLed(p)} bar={p.list} />
+      <Handle type="source" position={HandlePosition.Right} id={outHandle(p.name)} className={socketClass(p)} style={socketStyle(p)} aria-label={`output ${p.name}: ${p.typeText}`} />
     </div>
   );
 }
