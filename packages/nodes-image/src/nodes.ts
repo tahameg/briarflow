@@ -35,7 +35,7 @@ function sameSize(images: readonly Pixels[], names: readonly string[]): { width:
 }
 
 async function compose(refs: readonly ImageValue[], names: readonly string[], config: OutputConfig, ctx: ExecContext) {
-  const channels = await Promise.all(refs.map((r) => readPixels(r, ctx)));
+  const channels = await Promise.all(refs.map((r, i) => readPixels(r, ctx, names[i])));
   const { width, height } = sameSize(channels, names);
   const out = blank(width, height);
   for (let i = 0; i < width * height; i++) {

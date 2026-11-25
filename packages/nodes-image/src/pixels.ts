@@ -141,7 +141,10 @@ function remember(id: string, p: Pixels): void {
 }
 
 /** Reads and decodes an image input. Treat the pixels as read-only: they may be shared. */
-export async function readPixels(image: MediaRef | MediaValue, ctx: ExecContext): Promise<Pixels> {
+export async function readPixels(image: MediaRef | MediaValue | null | undefined, ctx: ExecContext, port = "image"): Promise<Pixels> {
+  if (image === null || image === undefined || typeof image !== "object") {
+    throw new NodeError("image.missing_input", `No image on "${port}". Connect an image to it.`);
+  }
   const ref = mediaRefOf(image);
   const hit = decoded.get(ref.mediaId);
   if (hit) {

@@ -55,6 +55,11 @@ describe("image nodes", () => {
     await expect(runNode(imageMake, { red: ref, green: ref, blue: small }, { media, variant: "rgb" })).rejects.toMatchObject({ code: "image.size_mismatch" });
   });
 
+  it("an unconnected image input fails with the port's name, not a crash", async () => {
+    await expect(runNode(imageMake, { red: ref, green: ref, blue: ref, alpha: null }, { media, variant: "rgba" })).rejects.toMatchObject({ code: "image.missing_input", message: expect.stringContaining('"alpha"') });
+    await expect(runNode(imageInvert, { image: null }, { media })).rejects.toMatchObject({ code: "image.missing_input" });
+  });
+
   it("resize keeps the aspect ratio, fits or covers, and averages when shrinking", async () => {
     const box = async (w: number | null, h: number | null, fit: string) => entryOf(await runNode(imageResize, { image: ref, width: w, height: h }, { media, config: { fit } }));
     expect(await box(null, 4, "contain")).toMatchObject({ meta: { width: 8, height: 4 } });
