@@ -96,7 +96,8 @@ export function ValueEditor(props: ValueEditorProps) {
           onChange={(e) => props.onCommit(e.target.value)}
           onKeyDown={stop}
         >
-          {current === "" ? <option value="">{props.placeholder ?? "—"}</option> : null}
+          {/* Unset: the default member, by its label (the placeholder is a preview, which quotes strings). */}
+          {current === "" ? <option value="">{enumPlaceholder(props.placeholder, members)}</option> : null}
           {members.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label ?? m.value}
@@ -306,6 +307,13 @@ function OptionalValue(props: ValueEditorProps) {
       {isSet ? <ValueEditor {...props} type={inner} /> : <span className="bf-value-note">none</span>}
     </span>
   );
+}
+
+function enumPlaceholder(placeholder: string | undefined, members: readonly { value: string; label?: string }[]): string {
+  if (placeholder === undefined) return "—";
+  const bare = /^"(.*)"$/.exec(placeholder)?.[1] ?? placeholder;
+  const m = members.find((x) => x.value === bare);
+  return m ? `${m.label ?? m.value} (default)` : bare;
 }
 
 function MediaValue(props: ValueEditorProps & { onUpload: (ref: MediaRef, file: File) => Promise<void>; limits?: UploadLimits; known?: { kind: string; mime?: string; filename?: string } }) {

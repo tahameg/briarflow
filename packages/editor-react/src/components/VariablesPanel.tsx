@@ -14,6 +14,7 @@ import { NODE_CONFIG_MIME, NODE_TYPE_MIME, freePosition } from "../palette.js";
 import { FieldRow } from "./FieldRow.js";
 import { AddRow, Button, EmptyState, SectionHead, Toggle } from "./ui.js";
 import { ValueEditor } from "./ValueEditor.js";
+import { widgetKind } from "../values.js";
 
 const NO_PACKS = createCatalog([]);
 
@@ -101,6 +102,22 @@ function FlowVariables({ flow, scope }: { flow: FlowDocument; scope: TypeScope |
           autoEdit={fresh === v.id}
           onEditEnd={() => setFresh(undefined)}
           lead={canAdd(VARIABLE_NODE_TYPES.variableGet, v.id) ? <DragGrip type={VARIABLE_NODE_TYPES.variableGet} config={{ variableId: v.id }} name={v.name} /> : undefined}
+          // A picture (or other file) variable shows its file on the row, with an upload button: no need to open it.
+          trail={
+            widgetKind(v.type, scope) === "media" ? (
+              <ValueEditor
+                compact
+                type={v.type}
+                scope={scope}
+                label={`Default of variable ${v.name}`}
+                value={v.default}
+                mediaUrl={mediaUrl}
+                uploadMedia={uploadMedia}
+                disabled={!may("flow.variable.setDefault", v.id)}
+                onCommit={(value) => dispatch({ op: "flow.variable.setDefault", flowId, variableId: v.id, value })}
+              />
+            ) : undefined
+          }
           menuTarget={{ kind: "variable", flowId, variableId: v.id }}
           menuItems={[
             ...(canAdd(VARIABLE_NODE_TYPES.variableGet, v.id) ? [{ id: "get", label: "Add GET node", order: 100, run: () => addNode(VARIABLE_NODE_TYPES.variableGet, { variableId: v.id }) }] : []),
