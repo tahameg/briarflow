@@ -563,6 +563,13 @@
   object-fit: cover;
   border: var(--bf-border-thin) solid var(--bf-shadow);
 }
+.bf-media__chip--compact {
+  padding: 1px;
+}
+.bf-media__thumb--compact {
+  width: 28px;
+  height: 28px;
+}
 .bf-media__pick {
   cursor: pointer;
 }
@@ -1047,4 +1054,13 @@
     border-right: 0;
     border-bottom: 1px solid var(--bf-line);
   }
+}
+
+/* The value of a declared input (cfg.ports), on its own line under the name and type. */
+.bf-node__row--value {
+  padding-left: 32px;
+  min-height: 28px;
+}
+.bf-node__row--value .bf-node__widget {
+  flex: 1;
 }

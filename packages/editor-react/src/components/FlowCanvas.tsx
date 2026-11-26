@@ -521,7 +521,8 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
         <div className="bf-node__body">
           {view.builtin ? <SignatureRows dir={view.type === FLOW_INPUT_NODE_TYPE ? "input" : "output"} ports={view.type === FLOW_INPUT_NODE_TYPE ? view.outputs : view.inputs} flowId={flowId} scope={scope} /> : null}
           {!view.builtin && view.inputs.map((p) => editPorts && portTarget && declared.has(p.name) ? (
-            <div className={p.errors.length ? "bf-node__row bf-node__row--sig bf-node__row--invalid" : "bf-node__row bf-node__row--sig"} key={`i:${p.name}`} title={`${p.name}: ${p.typeText}${p.description ? `\n${p.description}` : ""}${p.errors.length ? `\n${p.errors.join("\n")}` : ""}`}>
+            <div key={`i:${p.name}`}>
+            <div className={p.errors.length ? "bf-node__row bf-node__row--sig bf-node__row--invalid" : "bf-node__row bf-node__row--sig"} title={`${p.name}: ${p.typeText}${p.description ? `\n${p.description}` : ""}${p.errors.length ? `\n${p.errors.join("\n")}` : ""}`}>
               <Handle type="target" position={HandlePosition.Left} id={inHandle(p.name)} className={socketClass(p)} style={socketStyle(p)} aria-label={`input ${p.name}: ${p.typeText}`} />
               <Led family={p.led} state={inputLed(p, running)} bar={p.list} />
               <EditableName
@@ -555,6 +556,27 @@ function BriarNode({ id, data, selected }: NodeProps<BriarRFNode>) {
               >
                 ×
               </button>
+            </div>
+            {p.source ? null : (
+              // Unconnected: its value is set right here, like any other input.
+              <div className="bf-node__row bf-node__row--value">
+                <span className="bf-node__widget">
+                  <ValueEditor
+                    compact
+                    type={p.type}
+                    scope={scope}
+                    widget={p.widget}
+                    label={`${view.title} ${p.name}`}
+                    value={p.hasValue ? p.value : undefined}
+                    placeholder={p.hasDefault ? previewValue(p.default, 20) : undefined}
+                    invalid={p.errors.length > 0}
+                    mediaUrl={mediaUrl}
+                    uploadMedia={uploadMedia}
+                    onCommit={(value) => dispatch({ op: "node.setValue", flowId, nodeId: view.id, port: p.name, value })}
+                  />
+                </span>
+              </div>
+            )}
             </div>
           ) : (
             <div className={p.errors.length ? "bf-node__row bf-node__row--invalid" : "bf-node__row"} key={`i:${p.name}`} title={`${p.title}: ${p.typeText}${p.errors.length ? `\n${p.errors.join("\n")}` : ""}`}>

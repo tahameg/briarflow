@@ -117,7 +117,10 @@ export function ValueEditor(props: ValueEditorProps) {
         maxBytes: numberOrUndefined(view?.statics.get("maxBytes")),
         kind,
       };
-      return <MediaValue {...props} value={data} limits={limits} onUpload={(ref, file) => describeUpload(kind, ref, file).then(props.onCommit)} />;
+      // The value itself knows its type and file name: an image shows as a picture even before the media entry loads.
+      const full = typeof props.value === "object" && props.value !== null ? (props.value as { mime?: unknown; meta?: { filename?: unknown } }) : undefined;
+      const known = { kind, ...(typeof full?.mime === "string" && full.mime ? { mime: full.mime } : {}), ...(typeof full?.meta?.filename === "string" ? { filename: full.meta.filename } : {}) };
+      return <MediaValue {...props} value={data} limits={limits} known={known} onUpload={(ref, file) => describeUpload(kind, ref, file).then(props.onCommit)} />;
     }
     case "binary":
       return <MediaValue {...props} onUpload={async (ref) => props.onCommit(ref)} />;
@@ -305,8 +308,8 @@ function OptionalValue(props: ValueEditorProps) {
   );
 }
 
-function MediaValue(props: ValueEditorProps & { onUpload: (ref: MediaRef, file: File) => Promise<void>; limits?: UploadLimits }) {
-  const { value, onUpload, onClear, label, disabled, mediaUrl, uploadMedia, compact, limits } = props;
+function MediaValue(props: ValueEditorProps & { onUpload: (ref: MediaRef, file: File) => Promise<void>; limits?: UploadLimits; known?: { kind: string; mime?: string; filename?: string } }) {
+  const { value, onUpload, onClear, label, disabled, mediaUrl, uploadMedia, compact, limits, known } = props;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const ref = isMediaRef(value) ? value : undefined;
@@ -315,11 +318,15 @@ function MediaValue(props: ValueEditorProps & { onUpload: (ref: MediaRef, file: 
   return (
     <span className="bf-media">
       {ref ? (
-        <span className="bf-media__chip" title={ref.mediaId}>
-          {href && entry?.mime.startsWith("image/") && !compact ? <img className="bf-media__thumb" src={href} alt={entry.meta?.filename ?? label} /> : null}
-          <span className="bf-code">
-            {entry ? `${entry.meta?.filename ?? entry.mime}${entry.bytes !== undefined ? ` · ${formatBytes(entry.bytes)}` : ""}` : ref.mediaId}
-          </span>
+        <span className={compact ? "bf-media__chip bf-media__chip--compact" : "bf-media__chip"} title={entry?.meta?.filename ?? known?.filename ?? ref.mediaId}>
+          {href && (entry ? entry.mime.startsWith("image/") : known?.kind === "image" || known?.mime?.startsWith("image/")) ? (
+            <img className={compact ? "bf-media__thumb bf-media__thumb--compact" : "bf-media__thumb"} src={href} alt={entry?.meta?.filename ?? known?.filename ?? label} />
+          ) : null}
+          {compact ? null : (
+            <span className="bf-code">
+              {entry ? `${entry.meta?.filename ?? entry.mime}${entry.bytes !== undefined ? ` · ${formatBytes(entry.bytes)}` : ""}` : (known?.filename ?? (known?.kind === "image" ? "" : ref.mediaId))}
+            </span>
+          )}
         </span>
       ) : (
         <span className="bf-value-note">{compact ? "media" : "no file"}</span>
