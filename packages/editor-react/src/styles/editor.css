@@ -1027,6 +1027,13 @@ button.bf-diagnostics__btn:hover {
   flex-direction: column;
   gap: var(--bf-space-3);
 }
+.bf-run__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bf-space-1);
+  max-height: 220px;
+  overflow-y: auto;
+}
 .bf-run__actions {
   display: flex;
   gap: var(--bf-space-2);

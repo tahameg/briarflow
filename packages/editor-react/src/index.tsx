@@ -54,7 +54,7 @@ export { SecretPicker, SecretsPanel, VaultProvider, useVault } from "./component
 export type { NewSecretRequest, SecretPickerProps, VaultAccess, VaultApi } from "./components/Vault.js";
 export { SettingsPanel } from "./components/Settings.js";
 export type { PackSettingsInfo, SettingsAccess, SettingsPanelProps, SettingsSection } from "./components/Settings.js";
-export type { RunPanelProps } from "./components/RunPanel.js";
+export type { RunInputChoice, RunPanelProps } from "./components/RunPanel.js";
 export { DiagnosticsList, filterDiagnostics } from "./components/DiagnosticsList.js";
 export type { DiagnosticsListProps } from "./components/DiagnosticsList.js";
 export { EditorToasts, SyncStatus } from "./components/Toasts.js";

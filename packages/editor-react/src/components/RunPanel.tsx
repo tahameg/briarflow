@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo } from "react";
 import { createCatalog, scopeForFlow } from "@briarflow/core";
-import type { Diagnostic, FieldDecl, MediaRef, SerializedError, TypeScope } from "@briarflow/core";
+import type { Diagnostic, FieldDecl, MediaRef, SerializedError, TypeRef, TypeScope } from "@briarflow/core";
 import { isRunFinished } from "@briarflow/editor";
 import type { EditorStore, RunState } from "@briarflow/editor";
 import { useEditorState, useEditorStore, useFlowId, useLocalToasts, useMedia, useMediaEntry } from "../context.js";
@@ -33,9 +33,20 @@ export function startEditorRun(store: EditorStore, flowId: string, onError: (mes
   });
 }
 
+/** One value a run input may take, as the host offers it (e.g. the items of a list the app keeps). */
+export interface RunInputChoice {
+  label: string;
+  value: unknown;
+}
+
 /** Props of {@link RunPanel}. */
 export interface RunPanelProps {
   flowId?: string;
+  /**
+   * The values an input may take, when the host knows them (DECISIONS #71): the input is then picked from them
+   * (one, or several for a list input) instead of typed. `undefined` = typed as usual.
+   */
+  choicesFor?: (flowId: string, input: FieldDecl) => readonly RunInputChoice[] | undefined;
   /** Shows an "Open PROBLEMS" link on a rejected run (e.g. switch the dock tab). */
   onOpenProblems?: () => void;
   /** Called when the panel starts a run (e.g. show the console). */
@@ -89,7 +100,7 @@ function statusLook(status: RunState["status"] | undefined): { dot: DotState; to
  * <RunPanel />
  * ```
  */
-export function RunPanel({ flowId: flowIdProp, onOpenProblems, onRunStarted, shortcut = true }: RunPanelProps) {
+export function RunPanel({ flowId: flowIdProp, onOpenProblems, onRunStarted, shortcut = true, choicesFor }: RunPanelProps) {
   const store = useEditorStore();
   const flowId = useFlowId(flowIdProp);
   const doc = useEditorState((s) => s.doc);
@@ -139,7 +150,7 @@ export function RunPanel({ flowId: flowIdProp, onOpenProblems, onRunStarted, sho
         <SectionHead title="Inputs" />
         {flow.inputs.length === 0 ? <p className="bf-muted">This flow has no inputs.</p> : null}
         {flow.inputs.map((f) => (
-          <InputRow key={f.name} field={f} scope={scope} value={inputs[f.name]} onChange={(v) => store.setRunInput(flow.id, f.name, v)} />
+          <InputRow key={f.name} field={f} scope={scope} choices={choicesFor?.(flow.id, f)} value={inputs[f.name]} onChange={(v) => store.setRunInput(flow.id, f.name, v)} />
         ))}
         <label className="bf-check" title="Nodes that make media normally reuse the last run's result when their inputs did not change. Force run makes everything again.">
           <input type="checkbox" className="bf-check__box" checked={force} onChange={(e) => store.setForce(e.target.checked)} />
@@ -203,7 +214,61 @@ function Rejection({ error, flowId, onOpenProblems }: { error: SerializedError; 
   );
 }
 
-function InputRow({ field, scope, value, onChange }: { field: FieldDecl; scope: TypeScope | undefined; value: unknown; onChange: (v: unknown) => void }) {
+/** Whether a choice input takes several values: its type (optional or not) is a list. */
+const takesList = (t: TypeRef): boolean => (t.kind === "optional" ? takesList(t.of) : t.kind === "list");
+
+/** Values compare by their JSON (a host's choices are plain data). */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function ChoiceInput({ field, choices, value, onChange }: { field: FieldDecl; choices: readonly RunInputChoice[]; value: unknown; onChange: (v: unknown) => void }) {
+  if (takesList(field.type)) {
+    const picked = Array.isArray(value) ? value : [];
+    return (
+      <div className="bf-run__choices" role="group" aria-label={`Input ${field.name}`}>
+        {choices.length === 0 ? <p className="bf-muted">Nothing to choose from.</p> : null}
+        {choices.map((c, i) => {
+          const on = picked.some((p) => same(p, c.value));
+          return (
+            <label key={i} className="bf-check">
+              <input
+                type="checkbox"
+                className="bf-check__box"
+                checked={on}
+                onChange={() => {
+                  // Kept in the choices' order, whatever order they were ticked in.
+                  const next = choices.filter((x) => (same(x.value, c.value) ? !on : picked.some((p) => same(p, x.value)))).map((x) => x.value);
+                  onChange(next.length ? next : undefined);
+                }}
+              />
+              <span>{c.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    );
+  }
+  const index = value === undefined ? -1 : choices.findIndex((c) => same(c.value, value));
+  return (
+    <select
+      className="bf-input bf-input--select"
+      aria-label={`Input ${field.name}`}
+      value={index}
+      onChange={(e) => {
+        const i = Number(e.target.value);
+        onChange(i < 0 ? undefined : choices[i]?.value);
+      }}
+    >
+      <option value={-1}>—</option>
+      {choices.map((c, i) => (
+        <option key={i} value={i}>
+          {c.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function InputRow({ field, scope, choices, value, onChange }: { field: FieldDecl; scope: TypeScope | undefined; choices: readonly RunInputChoice[] | undefined; value: unknown; onChange: (v: unknown) => void }) {
   const { mediaUrl, uploadMedia } = useMedia();
   return (
     <div className="bf-field">
@@ -211,6 +276,9 @@ function InputRow({ field, scope, value, onChange }: { field: FieldDecl; scope: 
         <span className="bf-code">{field.name}</span>
         {field.description ? <span className="bf-muted"> — {field.description}</span> : null}
       </span>
+      {choices ? (
+        <ChoiceInput field={field} choices={choices} value={value} onChange={onChange} />
+      ) : (
       <ValueEditor
         type={field.type}
         scope={scope}
@@ -222,6 +290,7 @@ function InputRow({ field, scope, value, onChange }: { field: FieldDecl; scope: 
         onCommit={onChange}
         onClear={value === undefined ? undefined : () => onChange(undefined)}
       />
+      )}
     </div>
   );
 }

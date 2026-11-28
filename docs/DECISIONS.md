@@ -286,3 +286,11 @@ Phase-1 contract decisions (lead):
     carries, e.g. the chosen option's details). Both travel in descriptors, so a remote editor shows them.
     Alternatives rejected: inferring inputs from the text (names typed by mistake become inputs, and nothing says
     their type); one struct output for every line (it can't say which line it belongs to).
+
+## 2026-11-28 — Run inputs a host can offer (Giftibul TG.16)
+
+71. **The host may give a run input its choices** (`RunPanel` `choicesFor(flowId, input)` → label + value): the
+    input is then picked (a select; ticks for a list input) instead of typed. It is an editor prop, not part of the
+    document: the choices are the host's live data (e.g. the items of a list it keeps), which the document only
+    sees as a type. Alternatives rejected: `choices` on `FieldDecl` (a copy of the host's data in every document,
+    stale as soon as the list changes, and a command, schema and validation for each); typing the value as JSON.
