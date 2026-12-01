@@ -4,7 +4,7 @@
 import type { TypeRef } from "../types/ir.js";
 
 /** Kinds of config fields. */
-export type ConfigFieldKind = "text" | "int" | "boolean" | "choice" | "type" | "typeId" | "flowVariable" | "global" | "ports";
+export type ConfigFieldKind = "text" | "int" | "boolean" | "choice" | "type" | "typeId" | "flowVariable" | "global" | "ports" | "json";
 
 /**
  * One input a user declares on a node (`cfg.ports`): its name, its type and what it is for.
@@ -105,6 +105,10 @@ export interface CfgTypeIdOptions extends ConfigFieldOptions {
 export interface CfgPortsOptions extends ConfigFieldOptions {
   default?: PortDecl[];
 }
+/** Options of `cfg.json`. */
+export interface CfgJsonOptions<V> extends ConfigFieldOptions {
+  default?: V;
+}
 /** Options of `cfg.global`. */
 export interface CfgGlobalOptions extends ConfigFieldOptions {
   writable?: boolean;
@@ -141,6 +145,12 @@ export interface ConfigBuilder {
    * `resolvePorts` must give one input port per entry, with the entry's name.
    */
   ports(options?: CfgPortsOptions): ConfigField<PortDecl[]>;
+  /**
+   * Any JSON value the node checks itself (in `resolvePorts`), such as a document a host's own editor makes
+   * (a drawing, a layout). The inspector doesn't edit it: it offers the host's editor (`EditorProvider onNodeOpen`).
+   * Optional unless it has a default.
+   */
+  json<V = unknown>(options?: CfgJsonOptions<V>): ConfigField<V | undefined>;
 }
 
 function field<V>(kind: ConfigFieldKind, options: object | undefined, extra: object = {}): ConfigField<V> {
@@ -175,4 +185,5 @@ export const cfg: ConfigBuilder = {
   flowVariable: (options?: object) => field<string>("flowVariable", options),
   global: (options?: object) => field<string>("global", options),
   ports: (options?: object) => field<PortDecl[]>("ports", { default: [], ...(options ?? {}) }),
+  json: (options?: object) => field<unknown>("json", { optional: (options as { default?: unknown } | undefined)?.default === undefined, ...(options ?? {}) }) as never,
 } as ConfigBuilder;

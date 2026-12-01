@@ -294,3 +294,12 @@ Phase-1 contract decisions (lead):
     document: the choices are the host's live data (e.g. the items of a list it keeps), which the document only
     sees as a type. Alternatives rejected: `choices` on `FieldDecl` (a copy of the host's data in every document,
     stale as soon as the list changes, and a command, schema and validation for each); typing the value as JSON.
+
+## 2026-12-01 — Documents a host edits (Giftibul's Design studio node)
+
+72. **A node may keep a host's document in `cfg.json`, and the host opens it** (`EditorProvider onNodeOpen`: a
+    double-click on the node, or the inspector's Open editor button). Briarflow keeps the JSON and only checks it is
+    JSON; the node checks its meaning in `resolvePorts`, so a bad document shows as the node's diagnostic. Saving is
+    an ordinary `node.setConfig` (undo, sync and conflicts as usual). Alternatives rejected: a `cfg.text` holding
+    JSON (the inspector would show it as a huge text box); an input pin (nobody wires a drawing, and its value would
+    show on the node); a host-side store next to the document (the drawing would not travel with the graph).

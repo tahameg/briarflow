@@ -312,6 +312,7 @@ cfg.typeId({ kind: "struct" | "enum" | "any" })
 cfg.flowVariable()                           // a variable id of the node's flow
 cfg.global({ writable?: boolean })           // a global id; writable:true rejects readonly globals
 cfg.ports({ title? })                        // inputs the user declares: [{ name, type, description? }], default []
+cfg.json<V>({ default?, title? })            // any JSON the node checks itself; edited in the host's own editor
 ```
 
 `cfg.ports` (2026-11-26): the user adds, renames, retypes and removes inputs on the node ("+ input"
@@ -319,6 +320,12 @@ under its inputs, the name and type on each row) and in the inspector. Names fol
 unique ignoring case; types are checked like `cfg.type` (shorthand accepted in commands). The
 node's `resolvePorts` must give one input per entry with the entry's name; the editor moves or
 drops the wire on a renamed, retyped or removed input in the same batch.
+
+`cfg.json` (2026-12-01): a document only a host's own editor understands (a drawing, a layout),
+optional unless it has a default. Briarflow keeps it as JSON and checks nothing but that it is JSON;
+the node checks it in `resolvePorts`. The inspector shows an "Open editor" button that calls the
+provider's `onNodeOpen({ flowId, nodeId, type })`, as does double-clicking the node on the canvas;
+the host's editor saves with `node.setConfig`.
 
 Every field is required unless it has a `default` or `{ optional: true }`. Validation errors
 use `config.invalid` / `config.unknown_ref` (commands.md §7).

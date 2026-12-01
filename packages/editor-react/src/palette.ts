@@ -69,6 +69,8 @@ export function initialConfig(def: AnyNodeDefinition | undefined, doc: ContextDo
         if (decl) out[key] = decl.decl.id;
         break;
       }
+      case "json":
+        break;
       case "flowVariable":
         if (flow?.variables[0]) out[key] = flow.variables[0].id;
         break;

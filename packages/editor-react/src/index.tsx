@@ -34,8 +34,9 @@ export {
   useLocalToasts,
   useMedia,
   useMediaEntry,
+  useNodeOpener,
 } from "./context.js";
-export type { CanvasHandle, DispatchFn, EditorProviderProps, LocalToast } from "./context.js";
+export type { CanvasHandle, DispatchFn, EditorProviderProps, LocalToast, OpenedNode } from "./context.js";
 
 export { FlowCanvas } from "./components/FlowCanvas.js";
 export type { FlowCanvasProps } from "./components/FlowCanvas.js";

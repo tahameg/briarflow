@@ -33,7 +33,7 @@ import { addPort, portsField, removePort, renamePort, retypePort } from "../user
 import { canConnect, planConnection } from "../graph.js";
 import { randomNodeId } from "../duplicate.js";
 import type { EdgeView, ExecEdgeView, NodeView, PortView } from "../graph.js";
-import { usePolicy, useCanvasHandle, useDispatch, useEditorState, useEditorStore, useFlowId, useFlowView, useMedia } from "../context.js";
+import { usePolicy, useCanvasHandle, useDispatch, useEditorState, useEditorStore, useFlowId, useFlowView, useMedia, useNodeOpener } from "../context.js";
 import { NODE_CONFIG_MIME, NODE_TYPE_MIME, initialConfig, snap } from "../palette.js";
 import { formatDuration, previewValue } from "../values.js";
 import { TypePicker } from "./TypePicker.js";
@@ -295,6 +295,7 @@ function FlowCanvasInner({ flowId: flowIdProp, minimap = false, className }: Flo
   );
 
   const menu = useCanvasMenu(flowId, view, wrapper);
+  const openNode = useNodeOpener();
   const latestMenu = useRef(menu);
   latestMenu.current = menu;
   const openMenu = useCallback((what: "add" | "selection") => latestMenu.current.openFromKeyboard(what), []);
@@ -326,6 +327,7 @@ function FlowCanvasInner({ flowId: flowIdProp, minimap = false, className }: Flo
         onPaneClick={() => store.clearSelection()}
         onPaneContextMenu={menu.onPaneContextMenu}
         onNodeContextMenu={menu.onNodeContextMenu}
+        {...(openNode && flowId ? { onNodeDoubleClick: (_e: unknown, n: BriarRFNode) => { const type = view?.byId.get(n.id)?.instance.type; if (type) openNode({ flowId, nodeId: n.id, type }); } } : {})}
         onEdgeContextMenu={menu.onEdgeContextMenu}
         onSelectionContextMenu={menu.onSelectionContextMenu}
         onConnectEnd={menu.onConnectEnd}

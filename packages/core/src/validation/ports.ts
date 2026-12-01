@@ -480,6 +480,10 @@ export function checkConfig(
         });
         break;
       }
+      case "json":
+        // Any JSON: the node checks it (resolvePorts).
+        if (typeof v === "function" || typeof v === "symbol" || typeof v === "bigint") invalid(key, "must be JSON");
+        break;
       case "flowVariable":
         if (typeof v !== "string") invalid(key, "must be a variable id");
         else if (!flow.variables.some((x) => x.id === v)) unknownRef(key, "variable", v);

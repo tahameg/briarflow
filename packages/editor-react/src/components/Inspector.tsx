@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { FLOW_INPUT_NODE_TYPE, FLOW_OUTPUT_NODE_TYPE, createCatalog, parseType, scopeForFlow } from "@briarflow/core";
 import type { ConfigField, ContextDocument, FlowDocument, TypeRef, TypeScope } from "@briarflow/core";
-import { useDispatch, useEditorState, useEditorStore, useFlowView, useMedia } from "../context.js";
+import { useDispatch, useEditorState, useEditorStore, useFlowView, useMedia, useNodeOpener } from "../context.js";
 import type { FlowView, NodeView } from "../graph.js";
 import { previewValue } from "../values.js";
 import { DiagnosticsList } from "./DiagnosticsList.js";
@@ -213,6 +213,7 @@ function ConfigEditor({ doc, flowId, node }: { doc: ContextDocument; flowId: str
   const catalog = useEditorState((s) => s.catalog);
   const scope = useMemo(() => scopeForFlow(doc, flowId, catalog ?? NO_PACKS), [doc, flowId, catalog]);
   const flow = doc.flows.find((f) => f.id === flowId);
+  const openNode = useNodeOpener();
   const config = node.instance.config ?? {};
   const set = (key: string, value: unknown) => {
     const next: Record<string, unknown> = { ...config };
@@ -222,7 +223,19 @@ function ConfigEditor({ doc, flowId, node }: { doc: ContextDocument; flowId: str
   };
   return (
     <div className="bf-config">
-      {Object.entries(node.definition?.config ?? {}).map(([key, field]) => field.kind === "ports" ? (
+      {Object.entries(node.definition?.config ?? {}).map(([key, field]) => field.kind === "json" ? (
+        <div key={key} className="bf-field" role="group" aria-label={field.title ?? key}>
+          <span className="bf-field__label">{field.title ?? key}</span>
+          {openNode ? (
+            <Button variant="secondary" size="sm" onClick={() => openNode({ flowId, nodeId: node.id, type: node.instance.type })}>
+              Open editor
+            </Button>
+          ) : (
+            <p className="bf-muted">Edited in the host's own editor.</p>
+          )}
+          {field.description ? <span className="bf-field__hint">{field.description}</span> : null}
+        </div>
+      ) : field.kind === "ports" ? (
         <div key={key} className="bf-field" role="group" aria-label={field.title ?? key}>
           <span className="bf-field__label">{field.title ?? key}</span>
           <PortsEditor flowId={flowId} node={node} fieldKey={key} scope={scope} />
@@ -350,6 +363,7 @@ function ConfigFieldEditor({
     case "flowVariable":
       return select((flow?.variables ?? []).map((v) => ({ value: v.id, label: v.name })));
     case "ports":
+    case "json":
       return null;
     case "global":
       return select(doc.globals.filter((g) => !field.writable || g.access === "readwrite").map((g) => ({ value: g.id, label: `${g.name}${g.access === "readonly" ? " (readonly)" : ""}` })));

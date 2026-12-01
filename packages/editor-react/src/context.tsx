@@ -33,6 +33,14 @@ interface EditorContextValue {
   pushToast(message: string, code?: string): void;
   dismissToast(id: number): void;
   canvas: { current: CanvasHandle | null };
+  onNodeOpen: ((node: OpenedNode) => void) | undefined;
+}
+
+/** The node a user opened (double-click, or the inspector's Open button), for the host's own editor. */
+export interface OpenedNode {
+  flowId: string;
+  nodeId: string;
+  type: string;
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
@@ -46,6 +54,11 @@ export interface EditorProviderProps {
   uploadMedia?: (file: File) => Promise<MediaRef>;
   /** The registry entry of a media id (`client.media.entry`): mime, size, file name. */
   mediaEntry?: (mediaId: string) => Promise<MediaEntry>;
+  /**
+   * A node was opened: double-clicked on the canvas, or its `cfg.json` field's Open button pressed. Hosts open their
+   * own editor for nodes whose document Briarflow doesn't edit (e.g. a drawing kept in `cfg.json`).
+   */
+  onNodeOpen?: (node: OpenedNode) => void;
   children?: ReactNode;
 }
 
@@ -59,7 +72,7 @@ export interface EditorProviderProps {
  * </EditorProvider>
  * ```
  */
-export function EditorProvider({ store, mediaUrl, uploadMedia, mediaEntry, children }: EditorProviderProps) {
+export function EditorProvider({ store, mediaUrl, uploadMedia, mediaEntry, onNodeOpen, children }: EditorProviderProps) {
   const [toasts, setToasts] = useState<LocalToast[]>([]);
   const nextId = useRef(0);
   const canvas = useRef<CanvasHandle | null>(null);
@@ -69,8 +82,8 @@ export function EditorProvider({ store, mediaUrl, uploadMedia, mediaEntry, child
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const value = useMemo<EditorContextValue>(
-    () => ({ store, mediaUrl, uploadMedia, mediaEntry, toasts, pushToast, dismissToast, canvas }),
-    [store, mediaUrl, uploadMedia, mediaEntry, toasts, pushToast, dismissToast],
+    () => ({ store, mediaUrl, uploadMedia, mediaEntry, toasts, pushToast, dismissToast, canvas, onNodeOpen }),
+    [store, mediaUrl, uploadMedia, mediaEntry, toasts, pushToast, dismissToast, onNodeOpen],
   );
   const hasMenu = useHasContextMenu();
   const body = <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
@@ -95,6 +108,11 @@ export function useEditorStore(): EditorStore {
  */
 export function usePolicy(): EditorPolicy {
   return useEditorContext().store.policy;
+}
+
+/** The host's `onNodeOpen` (undefined without one). */
+export function useNodeOpener(): ((node: OpenedNode) => void) | undefined {
+  return useEditorContext().onNodeOpen;
 }
 
 /** Media helpers passed to the provider. */

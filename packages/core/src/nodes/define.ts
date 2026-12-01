@@ -615,7 +615,7 @@ function checkConversion(inputs: PortMap, outputs: PortMap, pure: boolean, dynam
 
 const NODE_COLORS: readonly NodeColor[] = ["mint", "lavender", "peach", "sky", "pink", "yellow"];
 const PORT_WIDGETS: readonly PortWidget[] = ["textarea", "slider", "color", "password"];
-const CONFIG_KINDS: readonly ConfigFieldKind[] = ["text", "int", "boolean", "choice", "type", "typeId", "flowVariable", "global", "ports"];
+const CONFIG_KINDS: readonly ConfigFieldKind[] = ["text", "int", "boolean", "choice", "type", "typeId", "flowVariable", "global", "ports", "json"];
 const DEFINITION_SCOPE = createTypeScope({});
 
 function normalizeRetry(type: string, retry: number | RetryPolicy | undefined): RetryPolicy {
@@ -725,6 +725,8 @@ function checkConfig(type: string, config: ConfigMap): void {
         break;
       case "ports":
         if (!Array.isArray(d)) fail(`has default ${JSON.stringify(d)}, which is not a list of inputs.`);
+        break;
+      case "json":
         break;
       default:
         if (typeof d !== "string" && field.kind !== "type") fail(`has default ${JSON.stringify(d)}, which is not an id.`);
