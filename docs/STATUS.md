@@ -266,10 +266,22 @@ Goal: studio → build flow → run on real server → see results (mock + Anthr
   `onRename` / `onSetType`. Fixed on the way: new variables, globals and signature entries were made with the old
   `text` type. Spec: docs/specs/editor-policy.md. Verified: `npm test` 2368 passed, typecheck clean.
 
+### Installable outside the repo (2026-12-17, DECISIONS #73)
+- Package `exports` point consumers at `dist/` (`types`, `default`) and the repo at `src/` (`briarflow-source`
+  condition: tsx in `apps/server` and the Dockerfile, Vite `resolve.conditions` in the studio); `prepack` builds;
+  `npm run pack` (scripts/pack.mjs) writes 16 tarballs to `packed/` (not editor-react). Verified from a scratch
+  project outside the repo with plain `node` (quick start, own pack, FsContextStore, imported context, embedded
+  server, client) and `tsc` NodeNext against the dist types.
+- Smoke script brought up to types v2 and execution lines (`string` / `Image`, `exec.connect`, media ref in
+  `data`); `npm run smoke` passes again.
+- README rewritten around integration: install, embed, own node packs, triggering from code and HTTP.
+
 ### After MVP (next)
 - Platform architecture proposal (scopes, sessions, plugins and the plugin registry, flow
   versions, the studio as a component): `docs/proposals/platform-architecture.md`.
 - Build + run the Docker image on a machine with Docker; consider a bundled server build (smaller image).
+- Publish the packages to npm (names `briarflow` and `@briarflow/*` are free as of 2026-12-17); then the README
+  install becomes `npm install briarflow`.
 - Live-test `@briarflow/nodes-anthropic` and `@briarflow/nodes-openai` with real keys.
 - REQ-26 P2/P3; studio: restore last active flow on reload; studio palette for server-only packs with dynamic ports
   (anthropic.structured is "approximate" in the editor without a local pack).

@@ -1,5 +1,5 @@
 /**
- * Entry point: `npm start -w @briarflow/server-app` (or `tsx src/main.ts`). Configuration comes
+ * Entry point: `npm start -w @briarflow/server-app` (or `tsx --conditions=briarflow-source src/main.ts`). Configuration comes
  * from environment variables (see README.md, "Configuration").
  */
 import { fileURLToPath } from "node:url";

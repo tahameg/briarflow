@@ -303,3 +303,15 @@ Phase-1 contract decisions (lead):
     an ordinary `node.setConfig` (undo, sync and conflicts as usual). Alternatives rejected: a `cfg.text` holding
     JSON (the inspector would show it as a huge text box); an input pin (nobody wires a drawing, and its value would
     show on the node); a host-side store next to the document (the drawing would not travel with the graph).
+
+## 2026-12-17 — Installable outside the repo
+
+73. **Packages export their build to consumers and their source to the repo.** Each package's `exports` is
+    `{ types: dist/index.d.mts, "briarflow-source": src/index.ts, default: dist/index.mjs }`, `prepack` builds, and
+    `npm run pack` writes one tarball per installable package to `packed/`. Inside the repo nothing reads `dist/`:
+    tsc and vitest go through tsconfig `paths`; the server (tsx, Docker) and the studio (Vite `resolve.conditions`)
+    pass the `briarflow-source` condition. Until the packages are on npm, another project installs the tarballs it
+    needs in one `npm install` (internal deps are `"*"`, so they resolve to each other). `editor-react` is left out
+    (no build: it ships .tsx and CSS). Alternatives rejected: exports to `src/` (plain Node refuses `.ts` in
+    `node_modules`, so no project outside the repo could import Briarflow); building before every dev run (slow, and
+    stale `dist/` would hide edits); `publishConfig.exports` (npm ignores it).

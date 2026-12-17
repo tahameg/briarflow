@@ -20,7 +20,8 @@
     "start": "npm start -w @briarflow/server-app",
     "dev:server": "npm run dev -w @briarflow/server-app",
     "dev:studio": "npm run dev -w @briarflow/studio",
-    "smoke": "node apps/server/scripts/smoke.mjs"
+    "smoke": "node apps/server/scripts/smoke.mjs",
+    "pack": "node scripts/pack.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

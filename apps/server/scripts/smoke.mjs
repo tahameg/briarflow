@@ -66,8 +66,8 @@ const commands = [
     id: "ty_char",
     name: "Character",
     fields: [
-      { name: "name", type: "text" },
-      { name: "role", type: "text" },
+      { name: "name", type: "string" },
+      { name: "role", type: "string" },
       { name: "style", type: "ArtStyle" },
     ],
   },
@@ -77,8 +77,8 @@ const created = await call("POST", `/contexts/${ctx.id}/commands`, { baseRevisio
 const flowId = created.created[2].flowId;
 const flowCommands = [
   { op: "flow.input.add", flowId, name: "character", type: "Character" },
-  { op: "flow.output.add", flowId, name: "description", type: "text" },
-  { op: "flow.output.add", flowId, name: "portrait", type: "image" },
+  { op: "flow.output.add", flowId, name: "description", type: "string" },
+  { op: "flow.output.add", flowId, name: "portrait", type: "Image" },
   { op: "node.add", flowId, id: "n_brk", type: "briar.struct.break", position: { x: 200, y: 0 }, config: { typeId: "ty_char" } },
   { op: "node.add", flowId, id: "n_tpl", type: "text.template", position: { x: 420, y: 0 }, config: { template: "Describe {{name}}, a {{role}}, drawn in {{style}} style." } },
   { op: "node.add", flowId, id: "n_llm", type: "mock.llm", position: { x: 640, y: 0 } },
@@ -91,6 +91,10 @@ const flowCommands = [
   { op: "edge.connect", flowId, from: { node: "n_llm", port: "text" }, to: { node: "n_img", port: "prompt" } },
   { op: "edge.connect", flowId, from: { node: "n_llm", port: "text" }, to: { node: "n_out", port: "description" } },
   { op: "edge.connect", flowId, from: { node: "n_img", port: "image" }, to: { node: "n_out", port: "portrait" } },
+  // The model calls have side effects, so they run on the execution line: input → llm → image → output.
+  { op: "exec.connect", flowId, from: { node: "n_in", port: "then" }, to: { node: "n_llm", port: "in" } },
+  { op: "exec.connect", flowId, from: { node: "n_llm", port: "then" }, to: { node: "n_img", port: "in" } },
+  { op: "exec.connect", flowId, from: { node: "n_img", port: "then" }, to: { node: "n_out", port: "in" } },
 ];
 const built = await call("POST", `/contexts/${ctx.id}/commands`, { baseRevision: created.revision, commands: flowCommands }, [200]);
 if (built.diagnostics.some((d) => d.severity === "error")) fail("the built flow has errors", built.diagnostics);
@@ -117,7 +121,8 @@ if (run.status !== "succeeded") fail(`run ${run.status}`, run.result?.error);
 const { description, portrait } = run.result.outputs;
 console.log(`✓ run succeeded; description: ${JSON.stringify(String(description).slice(0, 80))}…`);
 
-const mediaId = String(portrait?.mediaId ?? "");
+// An Image value is a struct; its binary (the media reference) is in data.
+const mediaId = String(portrait?.data?.mediaId ?? "");
 const entry = await call("GET", `/media/${mediaId}/entry`, undefined, [200]);
 const image = await fetch(`${api}/media/${mediaId}`);
 if (!image.ok) fail(`GET /media/${mediaId} answered ${image.status}`);

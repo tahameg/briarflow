@@ -4,7 +4,8 @@
 #   docker run -p 3000:3000 -v briarflow-data:/data briarflow
 #   docker run -p 3000:3000 -e ANTHROPIC_API_KEY=sk-ant-... briarflow   # adds the Claude nodes
 #
-# The server runs the TypeScript sources with tsx (no separate bundle step).
+# The server runs the TypeScript sources with tsx (no separate bundle step); the briarflow-source
+# condition makes the workspace packages resolve to src/ instead of dist/.
 
 # ---- build: install everything, build the studio, then drop dev dependencies ----
 FROM node:20-bookworm-slim AS build
@@ -32,4 +33,4 @@ VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "--import", "tsx", "apps/server/src/main.ts"]
+CMD ["node", "--conditions=briarflow-source", "--import", "tsx", "apps/server/src/main.ts"]

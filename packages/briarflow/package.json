@@ -4,18 +4,23 @@
   "description": "Briarflow facade: createBriar(), memory stores, fluent authoring handles, run registry.",
   "type": "module",
   "license": "MIT",
-  "//": "exports point at source during development; the build (tsdown) will produce dist/ and publishConfig will switch exports to it.",
+  "//": "Consumers get dist/ (built by `npm run build`, and by prepack). Inside this repo, tools pass the briarflow-source condition to run src/ directly (DECISIONS #73).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "briarflow-source": "./src/index.ts",
+      "default": "./dist/index.mjs"
+    }
   },
-  "types": "./src/index.ts",
+  "types": "./dist/index.d.mts",
   "files": [
     "dist",
     "src"
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsdown src/index.ts --format esm --dts --out-dir dist --clean"
+    "build": "tsdown src/index.ts --format esm --dts --out-dir dist --clean",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@briarflow/core": "*",
