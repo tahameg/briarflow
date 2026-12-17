@@ -298,7 +298,7 @@ For OpenAI, install `briarflow-nodes-openai-0.0.0.tgz` and register `openaiPack(
 
 ## 6. Save flows to disk and load flows from Studio
 
-By default, `createBriar` keeps contexts in memory. Pass `FsContextStore` from `@briarflow/storage-fs` to save each context as `<contextId>.json` in a directory. `createBriar` accepts `store`, `blobs` (such as `new FsMediaStore({ dir })` for uploaded files and generated media), `packs`, `secrets`, and `std` (defaults to `true`). For the full SQLite setup used by the bundled server, check [apps/server/src/server.ts](apps/server/src/server.ts).
+By default, `createBriar` keeps contexts in memory. Pass `FsContextStore` from `@briarflow/storage-fs` to save each context as `<contextId>.json` in a directory. `createBriar` accepts `store`, `blobs` (such as `new FsMediaStore({ dir })` for uploaded files), `packs`, `secrets`, and `std` (defaults to `true`). For the full SQLite setup used by the bundled server, check [apps/server/src/server.ts](apps/server/src/server.ts).
 
 First, build and save a flow in one process (`04-save.mjs`):
 
@@ -551,7 +551,7 @@ console.log(`listening on ${server.url}`);
 
 `authorize` runs on every **built-in** route and answers `403` when you return `false`. Custom routes you add to `app` yourself (like `/api/v1/portraits` above) are not covered by `authorize`, so check authentication inside them yourself.
 
-You can also open Briarflow Studio against your own embedded server (when running without `authorize`). From the `briarflow` checkout, point the Studio dev server at your server URL:
+The Studio dev server forwards `/api` to whatever `BRIAR_SERVER` points at, so you can aim it at your own embedded server (one without `authorize`, since the Studio sends no auth header). From the `briarflow` checkout:
 
 ```bash
 BRIAR_SERVER=http://127.0.0.1:4000 npm run dev:studio
